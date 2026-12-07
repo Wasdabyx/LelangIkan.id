@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\SettlementController;
 use App\Http\Controllers\Api\KartuNelayanController;
 use App\Http\Controllers\Api\LaporanController;
 use App\Http\Controllers\Api\MasterController;
+use App\Http\Controllers\Api\NotifikasiController;
 use App\Http\Controllers\Api\PantauanController;
 use App\Http\Controllers\Api\PapanLelangController;
 use App\Http\Controllers\Api\RuteResmiController;
@@ -43,8 +44,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/saya', [AutentikasiController::class, 'saya']);
     Route::post('/keluar', [AutentikasiController::class, 'keluar']);
 
+    // Notifikasi dalam aplikasi (FR-22, FR-26, FR-64)
+    Route::get('/notifikasi', [NotifikasiController::class, 'daftar']);
+    Route::post('/notifikasi/baca-semua', [NotifikasiController::class, 'bacaSemua']);
+    Route::post('/notifikasi/{id}/baca', [NotifikasiController::class, 'baca'])->whereNumber('id');
+
     // UC-01 Registrasi Kedatangan Kapal (A1); pencarian & daftar juga untuk A2
     Route::get('/kapal', [KedatanganController::class, 'cariKapal'])->middleware('peran:1,2');
+    Route::post('/kapal', [KedatanganController::class, 'simpanKapal'])->middleware('peran:1');
+    Route::get('/kartu-nelayan/pindai', [KartuNelayanController::class, 'pindai'])->middleware('peran:1,5,7');
     Route::get('/referensi/tangkapan', [KedatanganController::class, 'referensi'])->middleware('peran:1,2');
     Route::get('/kedatangan', [KedatanganController::class, 'index'])->middleware('peran:1,2');
     Route::post('/kedatangan', [KedatanganController::class, 'store'])->middleware('peran:1');
@@ -118,6 +126,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/saldo/pembeli', [DepositController::class, 'cariPembeli']);
         Route::get('/saldo/pembeli/{id}', [DepositController::class, 'rincian'])->whereNumber('id');
         Route::post('/saldo/pembeli/{id}/mutasi', [DepositController::class, 'mutasi'])->whereNumber('id');
+        Route::post('/saldo/pembeli/{id}/limit-kredit', [DepositController::class, 'aturLimitKredit'])->whereNumber('id');
 
         // UC-08: perhitungan retribusi dan pembayaran kepada nelayan
         Route::get('/settlement', [SettlementController::class, 'daftar']);

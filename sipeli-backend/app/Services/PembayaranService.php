@@ -125,6 +125,14 @@ class PembayaranService
                 'nomor_referensi' => $referensi,
             ]);
 
+            if ($trx->getStatus() === StatusTransaksi::LUNAS) {
+                app(NotifikasiService::class)->kirimPembayaran(
+                    $trx->getIdPembeli(),
+                    "Tagihan {$trx->getKodeTransaksi()} lunas",
+                    'Pembayaran tagihan ' . $trx->getKodeTransaksi() . ' sebesar ' . $this->rp((float) $trx->getTotalTagihan()) . ' telah diterima.',
+                );
+            }
+
             return $trx->fresh();
         });
     }
@@ -175,6 +183,14 @@ class PembayaranService
                 'id_kasir' => null,
             ]);
             $trx->perbaruiStatusBayar();
+
+            if ($trx->getStatus() === StatusTransaksi::LUNAS) {
+                app(NotifikasiService::class)->kirimPembayaran(
+                    $trx->getIdPembeli(),
+                    "Tagihan {$trx->getKodeTransaksi()} lunas",
+                    'Pembayaran mandiri menggunakan saldo sebesar ' . $this->rp($nominal) . ' berhasil.',
+                );
+            }
 
             return $trx->fresh();
         });

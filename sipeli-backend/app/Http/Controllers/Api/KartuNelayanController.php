@@ -100,16 +100,26 @@ class KartuNelayanController extends Controller
 
         return response()->json([
             'data' => [
-                'kartu'       => $kartu->ringkas(),
-                'pemilik'     => [
-                    'id_pemilik'   => $pemilik?->getIdPemilik(),
-                    'nama'         => $pemilik?->getNama(),
-                    'no_telepon'   => $pemilik?->getNoTelepon(),
+                'kartu'        => $kartu->ringkas(),
+                'pemilik'      => [
+                    'id_pemilik'  => $pemilik?->getIdPemilik(),
+                    'nama'        => $pemilik?->getNama(),
+                    'no_telepon'  => $pemilik?->getNoTelepon(),
+                    'no_rekening' => $pemilik?->getNoRekening(),
+                    'nama_bank'   => $pemilik?->getNamaBank(),
                 ],
                 'daftar_kapal' => $pemilik?->daftarKapal()->map(fn ($k) => [
-                    'id_kapal'       => $k->getIdKapal(),
-                    'nama_kapal'     => $k->getNamaKapal(),
-                    'nomor_registrasi' => $k->getNomorRegistrasi(),
+                    'id_kapal'            => $k->getIdKapal(),
+                    'nama_kapal'          => $k->getNamaKapal(),
+                    'nomor_registrasi'    => $k->getNomorRegistrasi(),
+                    'gt'                  => $k->getGt(),
+                    'pemilik'             => [
+                        'nama'        => $pemilik->getNama(),
+                        'no_telepon'  => $pemilik->getNoTelepon(),
+                        'no_rekening' => $pemilik->getNoRekening(),
+                        'nama_bank'   => $pemilik->getNamaBank(),
+                    ],
+                    'kedatangan_terakhir' => null,
                 ])->values()->all(),
             ],
         ]);

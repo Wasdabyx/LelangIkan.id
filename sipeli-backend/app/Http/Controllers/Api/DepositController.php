@@ -67,4 +67,23 @@ class DepositController extends Controller
 
         return response()->json(['pesan' => 'Keputusan penyesuaian saldo tersimpan.', 'data' => $mutasi]);
     }
+
+    /** POST /api/kasir/saldo/pembeli/{id}/limit-kredit */
+    public function aturLimitKredit(Request $request, int $id)
+    {
+        $data = $request->validate([
+            'limit_kredit' => ['required', 'numeric', 'min:0', 'max:9999999999'],
+            'alasan'       => ['required', 'string', 'min:5', 'max:200'],
+        ], [
+            'limit_kredit.required' => 'Limit kredit wajib diisi.',
+            'limit_kredit.min'      => 'Limit kredit minimal Rp0.',
+            'alasan.required'       => 'Alasan penetapan limit kredit wajib diisi.',
+            'alasan.min'            => 'Alasan minimal 5 karakter.',
+        ]);
+
+        return response()->json([
+            'pesan' => 'Limit kredit pembeli berhasil diperbarui.',
+            'data'  => $this->deposit->aturLimitKredit($request->user(), $id, (float) $data['limit_kredit'], $data['alasan']),
+        ]);
+    }
 }

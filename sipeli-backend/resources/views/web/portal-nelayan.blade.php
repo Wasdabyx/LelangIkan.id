@@ -31,25 +31,21 @@
         </div>
     @endif
 
-    {{-- Formulir akses: token dari tautan kasir + kode 4 digit yang disampaikan terpisah (FR-59) --}}
+    {{-- Formulir akses: token sekali pakai saat pertama kali, atau sesi 30 menit saat menyaring ulang tanggal (FR-59) --}}
     <form method="POST" action="{{ route('web.portal.buka') }}" class="mt-5 rounded-xl border border-slate-300 bg-white p-5">
         @csrf
-        <h1 class="text-base font-semibold text-slate-900">Buka rekap</h1>
-        <p class="mt-1 text-xs text-slate-600">
-            Masukkan token dari tautan yang diberikan kasir TPI, lalu 4 digit kode verifikasi yang disampaikan terpisah.
-        </p>
-        <div class="mt-4 grid gap-3 sm:grid-cols-2">
-            <label class="block text-xs text-slate-600 sm:col-span-2">
-                Token akses
-                <input name="token" value="{{ $token }}" required
-                       class="mt-1 w-full rounded-md border border-slate-400 px-3 py-2 font-mono text-xs">
-            </label>
-            <label class="block text-xs text-slate-600">
-                Kode verifikasi (4 digit)
-                <input name="kode" value="{{ $kode }}" required inputmode="numeric" maxlength="4" pattern="[0-9]{4}"
-                       class="mt-1 w-full rounded-md border border-slate-400 px-3 py-2 text-sm tracking-[0.4em]">
-            </label>
-            <div class="grid grid-cols-2 gap-2">
+        @if (! empty($sesi))
+            <input type="hidden" name="sesi" value="{{ $sesi }}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h1 class="text-base font-semibold text-slate-900">Saring rentang tanggal</h1>
+                    <p class="mt-0.5 text-xs text-slate-600">
+                        Sesi baca-saja aktif{{ ! empty($sesiKedaluwarsa) ? ' hingga pukul ' . $sesiKedaluwarsa : '' }} (30 menit sejak tautan dibuka).
+                    </p>
+                </div>
+                <a href="{{ route('web.portal') }}" class="text-xs font-medium text-slate-700 underline">Pakai tautan baru</a>
+            </div>
+            <div class="mt-4 grid gap-3 sm:grid-cols-3">
                 <label class="block text-xs text-slate-600">
                     Dari
                     <input type="date" name="dari" value="{{ $dari }}" class="mt-1 w-full rounded-md border border-slate-400 px-2 py-2 text-xs">
@@ -58,14 +54,46 @@
                     Sampai
                     <input type="date" name="sampai" value="{{ $sampai }}" class="mt-1 w-full rounded-md border border-slate-400 px-2 py-2 text-xs">
                 </label>
+                <div class="flex items-end">
+                    <button class="w-full rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+                        Perbarui periode
+                    </button>
+                </div>
             </div>
-        </div>
-        <button class="mt-4 w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 sm:w-auto">
-            Buka rekap
-        </button>
-        <p class="mt-3 text-xs text-slate-600">
-            Kosongkan tanggal untuk melihat 30 hari terakhir. Portal ini hanya menampilkan data; tidak ada yang bisa diubah dari sini.
-        </p>
+        @else
+            <h1 class="text-base font-semibold text-slate-900">Buka rekap</h1>
+            <p class="mt-1 text-xs text-slate-600">
+                Masukkan token dari tautan yang diberikan kasir TPI, lalu 4 digit kode verifikasi yang disampaikan terpisah.
+            </p>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                <label class="block text-xs text-slate-600 sm:col-span-2">
+                    Token akses
+                    <input name="token" value="{{ $token }}" required
+                           class="mt-1 w-full rounded-md border border-slate-400 px-3 py-2 font-mono text-xs">
+                </label>
+                <label class="block text-xs text-slate-600">
+                    Kode verifikasi (4 digit)
+                    <input name="kode" value="{{ $kode }}" required inputmode="numeric" maxlength="4" pattern="[0-9]{4}"
+                           class="mt-1 w-full rounded-md border border-slate-400 px-3 py-2 text-sm tracking-[0.4em]">
+                </label>
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="block text-xs text-slate-600">
+                        Dari
+                        <input type="date" name="dari" value="{{ $dari }}" class="mt-1 w-full rounded-md border border-slate-400 px-2 py-2 text-xs">
+                    </label>
+                    <label class="block text-xs text-slate-600">
+                        Sampai
+                        <input type="date" name="sampai" value="{{ $sampai }}" class="mt-1 w-full rounded-md border border-slate-400 px-2 py-2 text-xs">
+                    </label>
+                </div>
+            </div>
+            <button class="mt-4 w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 sm:w-auto">
+                Buka rekap
+            </button>
+            <p class="mt-3 text-xs text-slate-600">
+                Kosongkan tanggal untuk melihat 30 hari terakhir. Portal ini hanya menampilkan data; tidak ada yang bisa diubah dari sini.
+            </p>
+        @endif
     </form>
 
     @if ($rekap)
@@ -131,7 +159,7 @@
 
                     <div class="mt-3 flex flex-wrap items-center gap-2">
                         @if ($k['id_bayar_nelayan'])
-                            <a href="{{ url('/api/nelayan/bukti/' . $k['id_bayar_nelayan'] . '.pdf?' . http_build_query(['token' => $token, 'kode' => $kode])) }}"
+                            <a href="{{ url('/api/nelayan/bukti/' . $k['id_bayar_nelayan'] . '.pdf?' . http_build_query(! empty($sesi) ? ['sesi' => $sesi] : ['token' => $token, 'kode' => $kode])) }}"
                                class="rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800">
                                 Unduh bukti PDF ({{ $k['kode_bukti'] }})
                             </a>

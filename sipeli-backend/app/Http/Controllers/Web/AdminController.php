@@ -191,16 +191,122 @@ class AdminController extends Controller
     public function audit(Request $request)
     {
         $filter = $request->validate([
-            'entitas' => ['nullable', 'string', 'max:60'],
-            'aksi'    => ['nullable', 'string', 'max:60'],
-            'dari'    => ['nullable', 'date_format:Y-m-d'],
-            'sampai'  => ['nullable', 'date_format:Y-m-d', 'after_or_equal:dari'],
+            'id_pengguna' => ['nullable', 'integer', 'min:1'],
+            'entitas'     => ['nullable', 'string', 'max:60'],
+            'aksi'        => ['nullable', 'string', 'max:60'],
+            'dari'        => ['nullable', 'date_format:Y-m-d'],
+            'sampai'      => ['nullable', 'date_format:Y-m-d', 'after_or_equal:dari'],
         ]);
 
         return view('web.admin.audit', [
-            'filter' => $filter,
-            'baris'  => $this->audit->cari(array_filter($filter), 200),
+            'filter'   => $filter,
+            'pengguna' => DB::table('pengguna')->orderBy('nama_lengkap')->get(['id_pengguna', 'nama_lengkap', 'nama_pengguna']),
+            'baris'    => $this->audit->cari(array_filter($filter), 200),
         ]);
+    }
+
+    /** GET /dasbor/admin/audit/csv (FR-55: ekspor jejak audit ke CSV dari dasbor web) */
+    public function auditCsv(Request $request)
+    {
+        $filter = $request->validate([
+            'id_pengguna' => ['nullable', 'integer', 'min:1'],
+            'entitas'     => ['nullable', 'string', 'max:60'],
+            'aksi'        => ['nullable', 'string', 'max:60'],
+            'dari'        => ['nullable', 'date_format:Y-m-d'],
+            'sampai'      => ['nullable', 'date_format:Y-m-d', 'after_or_equal:dari'],
+        ]);
+
+        $isi = $this->audit->eksporCsv(array_filter($filter));
+
+        return response($isi, 200, [
+            'Content-Type'        => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="audit-' . now()->format('Ymd-His') . '.csv"',
+        ]);
+    }
+
+    /** GET /dasbor/admin/kartu-nelayan (FR-66: pengelolaan kartu nelayan ber-QR) */
+    public function kartuNelayan(Request $request)
+    {
+        $cari = trim((string) $request->query('cari', ''));
+        $daftar = \App\Models\KartuNelayan::with('pemilik')
+            ->when($cari !== '', function ($q) use ($cari) {
+                $q->where('nomor_kartu', 'like', "%{$cari}%")
+                    ->orWhereHas('pemilik', fn ($p) => $p->where('nama', 'like', "%{$cari}%"));
+            })
+            ->orderByDesc('id_kartu')
+            ->limit(100)
+            ->get();
+
+        return view('web.admin.kartu-nelayan', [
+            'cari'    => $cari,
+            'daftar'  => $daftar,
+            'pemilik' => \App\Models\PemilikKapal::orderBy('nama')->get(),
+        ]);
+    }
+
+    /** POST /dasbor/admin/kartu-nelayan */
+    public function terbitkanKartuNelayan(Request $request)
+    {
+        $data = $request->validate([
+            'id_pemilik' => ['required', 'integer', 'exists:pemilik_kapal,id_pemilik'],
+        ], [
+            'id_pemilik.required' => 'Pemilik kapal wajib dipilih.',
+        ]);
+
+        $pemilik = \App\Models\PemilikKapal::findOrFail($data['id_pemilik']);
+        $aktif = \App\Models\KartuNelayan::where('id_pemilik', $pemilik->getIdPemilik())
+            ->where('status', \App\Models\KartuNelayan::AKTIF)
+            ->first();
+        if ($aktif) {
+            return back()->withErrors([
+                'id_pemilik' => 'Pemilik ini masih memiliki kartu aktif (' . $aktif->getNomorKartu() . ').',
+            ]);
+        }
+
+        $kartu = \App\Models\KartuNelayan::terbitkan($pemilik);
+        $this->audit->catat($request->user(), 'TERBITKAN_KARTU_NELAYAN', 'kartu_nelayan', $kartu->getIdKartu(), null, [
+            'id_pemilik'  => $pemilik->getIdPemilik(),
+            'nomor_kartu' => $kartu->getNomorKartu(),
+        ]);
+
+        return back()->with(
+            'sukses',
+            "Kartu {$kartu->getNomorKartu()} diterbitkan untuk {$pemilik->getNama()}. Token QR: {$kartu->getTokenQr()}",
+        );
+    }
+
+    /** POST /dasbor/admin/kartu-nelayan/{id}/blokir */
+    public function blokirKartuNelayan(Request $request, int $id)
+    {
+        $data = $request->validate([
+            'alasan' => ['required', 'string', 'min:5', 'max:200'],
+        ], [
+            'alasan.required' => 'Alasan pemblokiran wajib diisi.',
+            'alasan.min'      => 'Alasan pemblokiran minimal 5 karakter.',
+        ]);
+
+        $kartu = \App\Models\KartuNelayan::findOrFail($id);
+        $kartu->blokir($data['alasan']);
+        $this->audit->catat($request->user(), 'BLOKIR_KARTU_NELAYAN', 'kartu_nelayan', $kartu->getIdKartu(),
+            ['status' => \App\Models\KartuNelayan::AKTIF],
+            ['status' => $kartu->getStatus(), 'alasan' => $data['alasan']]);
+
+        return back()->with('sukses', "Kartu {$kartu->getNomorKartu()} diblokir.");
+    }
+
+    /** POST /dasbor/admin/kartu-nelayan/{id}/aktifkan */
+    public function aktifkanKartuNelayan(Request $request, int $id)
+    {
+        $kartu = \App\Models\KartuNelayan::findOrFail($id);
+        if (! $kartu->berlaku_sampai->isFuture()) {
+            return back()->withErrors(['id_kartu' => 'Masa berlaku kartu sudah lewat. Terbitkan kartu baru.']);
+        }
+        $kartu->aktifkan();
+        $this->audit->catat($request->user(), 'AKTIFKAN_KARTU_NELAYAN', 'kartu_nelayan', $kartu->getIdKartu(),
+            ['status' => \App\Models\KartuNelayan::DIBLOKIR],
+            ['status' => $kartu->getStatus()]);
+
+        return back()->with('sukses', "Kartu {$kartu->getNomorKartu()} diaktifkan kembali.");
     }
 
     // ---------------- internal ----------------

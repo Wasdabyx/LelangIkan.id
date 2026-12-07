@@ -79,6 +79,7 @@ class RingkasanPimpinanService
             'pembayaran' => [
                 'diterima' => round((float) $totalPembayaran, 2),
             ],
+            'analitik_cerdas' => app(LaporanService::class)->analitikCerdas($idTpi, $tanggal),
         ];
     }
 

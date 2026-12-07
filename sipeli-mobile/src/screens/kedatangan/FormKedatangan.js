@@ -7,6 +7,7 @@ import FormGulir from '../../components/FormGulir';
 import Ikon from '../../components/Ikon';
 import PilihJenisIkan from '../../components/PilihJenisIkan';
 import PilihWaktu from '../../components/PilihWaktu';
+import PemindaiQR from '../penimbangan/PemindaiQR';
 import { formatKg, keAngka, keJam, keTanggalServer, tanggalPendek } from '../../format';
 import { ukuran, warna } from '../../tema';
 import { filterNomorSurat, periksaNamaOrang, periksaNomorSurat, rapikanSpasi } from '../../validasi';
@@ -64,6 +65,17 @@ export default function FormKedatangan({ idDraf, onBatal, onTersimpan }) {
   const [galatCari, setGalatCari] = useState(null);
   const [kapal, setKapal] = useState(null);
   const urutanCari = useRef(0);
+
+  // UC-01 Alur A4 (FR-66): pemindaian QR Kartu Nelayan & Alur A1: tambah kapal cepat
+  const [bukaQrKartu, setBukaQrKartu] = useState(false);
+  const [kapalDariKartu, setKapalDariKartu] = useState([]);
+  const [infoKartu, setInfoKartu] = useState(null);
+  const [bukaKapalBaru, setBukaKapalBaru] = useState(false);
+  const [kapalBaru, setKapalBaru] = useState({
+    nama_kapal: '', nomor_registrasi: '', gt: '', id_pemilik: null, nama_pemilik: '', nik_pemilik: '', no_telepon_pemilik: '',
+  });
+  const [menyimpanKapal, setMenyimpanKapal] = useState(false);
+  const [galatKapalBaru, setGalatKapalBaru] = useState(null);
 
   // Identitas pelayaran
   const [waktu, setWaktu] = useState(new Date());
@@ -180,7 +192,61 @@ export default function FormKedatangan({ idDraf, onBatal, onTersimpan }) {
     setKapal(k);
     setKataKapal('');
     setHasilKapal([]);
+    setKapalDariKartu([]);
     hapusGalat('id_kapal');
+  }
+
+  async function prosesQrKartu(teksQr) {
+    setBukaQrKartu(false);
+    setGalatCari(null);
+    setInfoKartu(null);
+    setKapalDariKartu([]);
+    try {
+      const res = await api.get(`/kartu-nelayan/pindai?token_qr=${encodeURIComponent(teksQr.trim())}`);
+      const daftar = res.data?.daftar_kapal || [];
+      setInfoKartu(res.data?.kartu || null);
+      if (daftar.length === 1) {
+        pilihKapal(daftar[0]);
+      } else if (daftar.length > 1) {
+        setKapalDariKartu(daftar);
+      } else if (res.data?.pemilik?.id_pemilik) {
+        setKapalBaru((lama) => ({ ...lama, id_pemilik: res.data.pemilik.id_pemilik }));
+        setBukaKapalBaru(true);
+      }
+    } catch (e) {
+      setGalatCari(e.message || 'Kartu nelayan tidak dapat dipindai.');
+    }
+  }
+
+  async function simpanKapalCepat() {
+    if (menyimpanKapal) return;
+    setGalatKapalBaru(null);
+    if (!kapalBaru.nama_kapal.trim() || !kapalBaru.nomor_registrasi.trim()) {
+      setGalatKapalBaru('Nama kapal dan nomor registrasi wajib diisi.');
+      return;
+    }
+    if (!kapalBaru.id_pemilik && (!kapalBaru.nama_pemilik.trim() || kapalBaru.nik_pemilik.trim().length !== 16)) {
+      setGalatKapalBaru('Isi nama dan NIK 16 digit pemilik kapal baru.');
+      return;
+    }
+    setMenyimpanKapal(true);
+    try {
+      const res = await api.post('/kapal', {
+        nama_kapal: kapalBaru.nama_kapal.trim(),
+        nomor_registrasi: kapalBaru.nomor_registrasi.trim().toUpperCase(),
+        gt: kapalBaru.gt.trim() ? Number(kapalBaru.gt) : 0,
+        id_pemilik: kapalBaru.id_pemilik || undefined,
+        nama_pemilik: kapalBaru.id_pemilik ? undefined : kapalBaru.nama_pemilik.trim(),
+        nik_pemilik: kapalBaru.id_pemilik ? undefined : kapalBaru.nik_pemilik.trim(),
+        no_telepon_pemilik: kapalBaru.id_pemilik ? undefined : kapalBaru.no_telepon_pemilik.trim(),
+      });
+      setBukaKapalBaru(false);
+      pilihKapal(res.data);
+    } catch (e) {
+      setGalatKapalBaru(e.message || 'Gagal mendaftarkan kapal baru.');
+    } finally {
+      setMenyimpanKapal(false);
+    }
   }
 
   function ubahBaris(kunci, kolom, nilai) {
@@ -388,6 +454,108 @@ export default function FormKedatangan({ idDraf, onBatal, onTersimpan }) {
             </View>
           ) : (
             <View>
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                <Tombol
+                  judul="Pindai Kartu QR"
+                  ikon="qr"
+                  jenis="garis"
+                  kecil
+                  onPress={() => setBukaQrKartu(true)}
+                  gaya={{ flex: 1 }}
+                />
+                <Tombol
+                  judul={bukaKapalBaru ? 'Tutup Form Kapal' : 'Kapal Baru'}
+                  ikon="tambah"
+                  jenis="garis"
+                  kecil
+                  onPress={() => setBukaKapalBaru((v) => !v)}
+                  gaya={{ flex: 1 }}
+                />
+              </View>
+
+              {infoKartu ? (
+                <KotakPesan
+                  jenis="info"
+                  teks={`Kartu ${infoKartu.nomor_kartu} (${infoKartu.nama_pemilik}) dikenali. Pilih kapal di bawah.`}
+                  gaya={{ marginBottom: 8 }}
+                />
+              ) : null}
+
+              {kapalDariKartu.map((k) => (
+                <Pressable
+                  key={`kartu-${k.id_kapal}`}
+                  onPress={() => pilihKapal(k)}
+                  style={({ pressed }) => [s.saranKapal, pressed && { backgroundColor: warna.utamaMuda }]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.namaSaran}>{k.nama_kapal}</Text>
+                    <Text style={s.teksRedup}>{k.nomor_registrasi} | {k.pemilik?.nama || '-'}</Text>
+                  </View>
+                  <Ikon nama="kanan" ukuran={20} warna={warna.teksRedup} />
+                </Pressable>
+              ))}
+
+              {bukaKapalBaru ? (
+                <View style={[s.kartuPemilik, { marginBottom: 10 }]}>
+                  <Text style={s.namaPemilik}>Registrasi Cepat Kapal Baru (UC-01 A1)</Text>
+                  <KolomTeks
+                    label="Nama Kapal"
+                    value={kapalBaru.nama_kapal}
+                    onChangeText={(t) => setKapalBaru({ ...kapalBaru, nama_kapal: t })}
+                    placeholder="contoh: KM Bahari Jaya"
+                  />
+                  <View style={s.baris2}>
+                    <KolomTeks
+                      label="Nomor Registrasi"
+                      value={kapalBaru.nomor_registrasi}
+                      onChangeText={(t) => setKapalBaru({ ...kapalBaru, nomor_registrasi: t.toUpperCase() })}
+                      placeholder="PLR-099"
+                      autoCapitalize="characters"
+                      gayaWadah={{ flex: 1.4 }}
+                    />
+                    <KolomTeks
+                      label="GT"
+                      value={kapalBaru.gt}
+                      onChangeText={(t) => setKapalBaru({ ...kapalBaru, gt: t.replace(/[^0-9.]/g, '') })}
+                      placeholder="15"
+                      keyboardType="decimal-pad"
+                      gayaWadah={{ flex: 1 }}
+                    />
+                  </View>
+                  {!kapalBaru.id_pemilik ? (
+                    <>
+                      <KolomTeks
+                        label="Nama Pemilik Baru"
+                        value={kapalBaru.nama_pemilik}
+                        onChangeText={(t) => setKapalBaru({ ...kapalBaru, nama_pemilik: t })}
+                        placeholder="Nama lengkap pemilik kapal"
+                      />
+                      <KolomTeks
+                        label="NIK Pemilik (16 digit)"
+                        value={kapalBaru.nik_pemilik}
+                        onChangeText={(t) => setKapalBaru({ ...kapalBaru, nik_pemilik: t.replace(/[^0-9]/g, '') })}
+                        placeholder="3202xxxxxxxxxxxx"
+                        keyboardType="number-pad"
+                        maxLength={16}
+                      />
+                      <KolomTeks
+                        label="No. Telepon Pemilik (opsional)"
+                        value={kapalBaru.no_telepon_pemilik}
+                        onChangeText={(t) => setKapalBaru({ ...kapalBaru, no_telepon_pemilik: t })}
+                        placeholder="0812xxxxxxxx"
+                        keyboardType="phone-pad"
+                      />
+                    </>
+                  ) : (
+                    <Text style={[s.teksRedup, { marginBottom: 8 }]}>
+                      Terhubung dengan pemilik dari Kartu Nelayan.
+                    </Text>
+                  )}
+                  {galatKapalBaru ? <KotakPesan teks={galatKapalBaru} gaya={{ marginBottom: 8 }} /> : null}
+                  <Tombol judul="Daftarkan & Pilih Kapal" kecil memuat={menyimpanKapal} onPress={simpanKapalCepat} />
+                </View>
+              ) : null}
+
               <KolomTeks
                 label="Cari kapal (nama atau nomor registrasi)"
                 value={kataKapal}
@@ -404,7 +572,7 @@ export default function FormKedatangan({ idDraf, onBatal, onTersimpan }) {
               {galatCari ? <KotakPesan teks={galatCari} gaya={{ marginTop: 8 }} /> : null}
               {!mencari && !galatCari && kataKapal.trim().length >= 3 && hasilKapal.length === 0 ? (
                 <Text style={[s.teksRedup, { marginTop: 6 }]}>
-                  Kapal tidak ditemukan. Kapal baru didaftarkan oleh Administrator.
+                  Kapal tidak ditemukan. Tekan tombol &ldquo;Kapal Baru&rdquo; di atas untuk mendaftarkan.
                 </Text>
               ) : null}
               {hasilKapal.map((k) => (
@@ -594,6 +762,14 @@ export default function FormKedatangan({ idDraf, onBatal, onTersimpan }) {
         <Tombol judul={modeDraf ? 'Simpan Perubahan Draf' : 'Simpan sebagai Draf'} jenis="garis" onPress={() => simpan(true)} nonaktif={mengirim} gaya={{ marginTop: 10 }} />
         <Tombol judul="Batal" jenis="teks" onPress={tekanBatal} nonaktif={mengirim} gaya={{ marginTop: 6 }} />
       </FormGulir>
+
+      <PemindaiQR
+        tampil={bukaQrKartu}
+        petunjuk="Arahkan kamera ke kode QR pada Kartu Nelayan"
+        alasanIzin="Kamera dipakai untuk memindai QR Kartu Nelayan saat pendataan kedatangan kapal."
+        onHasil={prosesQrKartu}
+        onTutup={() => setBukaQrKartu(false)}
+      />
 
       <PilihJenisIkan
         tampil={pilihJenisUntuk !== null}

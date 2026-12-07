@@ -37,6 +37,40 @@
         @endforeach
     </div>
 
+    @php $cerdas = $data['analitik_cerdas'] ?? []; @endphp
+    <div class="grid gap-4 lg:grid-cols-3">
+        <div class="rounded-xl border border-slate-500 bg-white p-4">
+            <div class="text-xs uppercase tracking-wide text-slate-600">Jam Puncak Kedatangan (FC-04)</div>
+            @if (! empty($cerdas['jam_puncak_kedatangan']))
+                <div class="mt-1 text-xl font-bold text-slate-900">Pukul {{ $cerdas['jam_puncak_kedatangan']['jam'] }}</div>
+                <div class="text-xs text-slate-600">{{ $cerdas['jam_puncak_kedatangan']['jumlah_kedatangan'] }} kedatangan pada jam ini (30 hari terakhir)</div>
+            @else
+                <div class="mt-1 text-sm text-slate-600">Belum ada data kedatangan 30 hari terakhir.</div>
+            @endif
+        </div>
+
+        <div class="rounded-xl border border-slate-500 bg-white p-4">
+            <div class="text-xs uppercase tracking-wide text-slate-600">Peringatan Penurunan Harga (FC-04)</div>
+            @if (! empty($cerdas['peringatan_harga_turun']))
+                <ul class="mt-2 space-y-1 text-xs text-rose-800">
+                    @foreach ($cerdas['peringatan_harga_turun'] as $ph)
+                        <li><strong>{{ $ph['nama_jenis'] }}</strong> turun {{ $ph['turun_persen'] }}% (3 hari berturut-turut)</li>
+                    @endforeach
+                </ul>
+            @else
+                <div class="mt-1 text-sm text-emerald-700">Tidak ada penurunan harga &gt;10% selama 3 hari berturut-turut.</div>
+            @endif
+        </div>
+
+        <div class="rounded-xl border border-slate-500 bg-white p-4">
+            <div class="text-xs uppercase tracking-wide text-slate-600">Risiko Kredit &amp; Jatuh Tempo (FC-05)</div>
+            <div class="mt-1 text-sm font-semibold text-slate-900">
+                {{ count($cerdas['tagihan_jatuh_tempo'] ?? []) }} tagihan lewat batas &middot; {{ count($cerdas['pembeli_berisiko'] ?? []) }} pembeli berisiko
+            </div>
+            <div class="mt-1 text-xs text-slate-600">Rincian dan pembatalan tagihan tersedia pada Laporan &amp; Analitik.</div>
+        </div>
+    </div>
+
     <div class="rounded-xl border border-slate-500 bg-white p-5 text-sm text-slate-600">
         <h2 class="text-sm font-semibold text-slate-900">Catatan pembacaan angka</h2>
         <ul class="mt-2 list-inside list-disc space-y-1 text-xs">

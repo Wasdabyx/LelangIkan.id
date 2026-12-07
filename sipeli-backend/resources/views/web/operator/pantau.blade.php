@@ -69,7 +69,12 @@
                                         <span class="rounded bg-slate-100 px-1.5 py-0.5 text-slate-700">Aplikasi</span>
                                     @endif
                                 </td>
-                                <td class="px-5 py-2 text-xs">{{ $r['tertinggi'] ? 'Tertinggi' : 'Tersalip' }}</td>
+                                <td class="px-5 py-2 text-xs">
+                                    {{ $r['tertinggi'] ? 'Tertinggi' : 'Tersalip' }}
+                                    @if (! empty($r['perlu_tinjauan']))
+                                        <span class="ml-1 rounded bg-rose-100 px-1.5 py-0.5 font-semibold text-rose-800" title="FC-03: di atas Q3 + 1,5 IQR historis">PERLU TINJAUAN</span>
+                                    @endif
+                                </td>
                             </tr>
                         @empty
                             <tr id="riwayat-kosong"><td colspan="5" class="px-5 py-6 text-center text-sm text-slate-600">Belum ada penawaran.</td></tr>
@@ -193,7 +198,9 @@
                         + '<td class="px-5 py-2 text-xs">' + (r.kanal === 'DI_TEMPAT'
                             ? '<span class="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">Di tempat</span>'
                             : '<span class="rounded bg-slate-100 px-1.5 py-0.5 text-slate-700">Aplikasi</span>') + '</td>'
-                        + '<td class="px-5 py-2 text-xs">' + (r.tertinggi ? 'Tertinggi' : 'Tersalip') + '</td>'
+                        + '<td class="px-5 py-2 text-xs">' + (r.tertinggi ? 'Tertinggi' : 'Tersalip')
+                        + (r.perlu_tinjauan ? ' <span class="ml-1 rounded bg-rose-100 px-1.5 py-0.5 font-semibold text-rose-800">PERLU TINJAUAN</span>' : '')
+                        + '</td>'
                         + '</tr>').join('')
                     : '<tr><td colspan="5" class="px-5 py-6 text-center text-sm text-slate-600">Belum ada penawaran.</td></tr>';
 

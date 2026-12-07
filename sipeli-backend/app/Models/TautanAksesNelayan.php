@@ -23,14 +23,18 @@ class TautanAksesNelayan extends Model
     /** Umur sesi portal setelah tautan dibuka sekali (menit). */
     public const MENIT_SESI = 30;
 
+    /** NFR-13: batas salah ketik kode verifikasi 4 digit sebelum tautan diblokir. */
+    public const MAKS_PERCOBAAN_KODE = 3;
+
     protected $fillable = [
-        'id_pemilik', 'token', 'kode_verifikasi', 'kedaluwarsa', 'jumlah_akses', 'waktu_dibuat', 'id_penerbit',
-        'dipakai_pada', 'sesi_token', 'sesi_kedaluwarsa',
+        'id_pemilik', 'token', 'kode_verifikasi', 'kedaluwarsa', 'jumlah_akses', 'percobaan_gagal',
+        'diblokir_pada', 'waktu_dibuat', 'id_penerbit', 'dipakai_pada', 'sesi_token', 'sesi_kedaluwarsa',
     ];
 
     protected $casts = [
         'kedaluwarsa' => 'datetime', 'waktu_dibuat' => 'datetime',
         'dipakai_pada' => 'datetime', 'sesi_kedaluwarsa' => 'datetime',
+        'diblokir_pada' => 'datetime',
     ];
     protected $hidden = ['kode_verifikasi'];
 
@@ -43,10 +47,28 @@ class TautanAksesNelayan extends Model
         return $this->belongsTo(PemilikKapal::class, 'id_pemilik', 'id_pemilik');
     }
 
-    /** Tautan masih dapat dipakai: belum kedaluwarsa dan belum melewati batas pemakaian. */
+    /** Tautan masih dapat dipakai: belum kedaluwarsa dan belum diblokir karena salah kode. */
     public function masihBerlaku(): bool
     {
-        return $this->kedaluwarsa->isFuture();
+        return $this->diblokir_pada === null && $this->kedaluwarsa->isFuture();
+    }
+
+    public function sudahDiblokir(): bool
+    {
+        return $this->diblokir_pada !== null
+            || (int) $this->percobaan_gagal >= self::MAKS_PERCOBAAN_KODE;
+    }
+
+    /** Catat salah ketik kode verifikasi; blokir tautan bila mencapai 3 kali gagal. */
+    public function catatGagalVerifikasi(): bool
+    {
+        $this->percobaan_gagal = (int) $this->percobaan_gagal + 1;
+        if ($this->percobaan_gagal >= self::MAKS_PERCOBAAN_KODE) {
+            $this->diblokir_pada = now();
+        }
+        $this->save();
+
+        return $this->diblokir_pada !== null;
     }
 
     /** Verifikasi tambahan: 4 digit yang hanya diketahui pemilik kapal. */

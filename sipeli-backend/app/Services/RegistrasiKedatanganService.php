@@ -29,7 +29,7 @@ class RegistrasiKedatanganService
             ->all();
     }
 
-    /** Data pilihan untuk formulir: jenis ikan & grade */
+    /** Data pilihan untuk formulir: jenis ikan, grade, & pemilik kapal */
     public function ambilReferensi(): array
     {
         return [
@@ -43,7 +43,48 @@ class RegistrasiKedatanganService
                 'kode_grade' => $g->getKodeGrade(),
                 'deskripsi'  => $g->getDeskripsi(),
             ])->all(),
+            'pemilik_kapal' => \App\Models\PemilikKapal::orderBy('nama')->limit(200)->get()->map(fn ($p) => [
+                'id_pemilik' => $p->getIdPemilik(),
+                'nama'       => $p->getNama(),
+                'no_telepon' => $p->getNoTelepon(),
+            ])->all(),
         ];
+    }
+
+    /** UC-01 Alur A1: daftarkan kapal baru langsung dari layar pendataan (dengan pemilik lama atau baru). */
+    public function daftarkanKapalBaru(array $data, Pengguna $petugas): array
+    {
+        return DB::transaction(function () use ($data, $petugas) {
+            if (! empty($data['id_pemilik'])) {
+                $pemilik = \App\Models\PemilikKapal::findOrFail((int) $data['id_pemilik']);
+            } else {
+                $pemilik = \App\Models\PemilikKapal::create([
+                    'nama'        => trim($data['nama_pemilik']),
+                    'nik'         => trim($data['nik_pemilik']),
+                    'no_telepon'  => ! empty($data['no_telepon_pemilik']) ? trim($data['no_telepon_pemilik']) : null,
+                    'alamat'      => ! empty($data['alamat_pemilik']) ? trim($data['alamat_pemilik']) : null,
+                    'no_rekening' => ! empty($data['no_rekening_pemilik']) ? trim($data['no_rekening_pemilik']) : null,
+                    'nama_bank'   => ! empty($data['nama_bank_pemilik']) ? trim($data['nama_bank_pemilik']) : null,
+                ]);
+            }
+
+            $kapal = Kapal::create([
+                'nama_kapal'       => trim($data['nama_kapal']),
+                'nomor_registrasi' => strtoupper(trim($data['nomor_registrasi'])),
+                'gt'               => isset($data['gt']) && $data['gt'] !== '' ? (string) $data['gt'] : '0',
+                'id_pemilik'       => $pemilik->getIdPemilik(),
+                'status'           => 'AKTIF',
+            ]);
+            $kapal->load('pemilik');
+
+            app(AuditService::class)->catat($petugas, 'DAFTAR_KAPAL_CEPATTPI', 'kapal', $kapal->getIdKapal(), null, [
+                'nama_kapal'       => $kapal->getNamaKapal(),
+                'nomor_registrasi' => $kapal->getNomorRegistrasi(),
+                'id_pemilik'       => $pemilik->getIdPemilik(),
+            ]);
+
+            return $this->dataKapal($kapal);
+        });
     }
 
     /** Alur utama langkah (2): daftar kedatangan pada tanggal tertentu */

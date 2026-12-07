@@ -56,17 +56,34 @@ class PortalNelayanService
         if (! $tautan) {
             throw ValidationException::withMessages(['token' => 'Tautan akses tidak dikenali.']);
         }
+        if ($tautan->sudahDiblokir()) {
+            throw ValidationException::withMessages([
+                'kode_verifikasi' => 'Tautan akses diblokir karena salah memasukkan kode verifikasi 3 kali. Minta kasir menerbitkan tautan baru.',
+            ]);
+        }
         if (! $tautan->masihBerlaku()) {
             throw ValidationException::withMessages(['token' => 'Tautan akses sudah kedaluwarsa. Minta kasir menerbitkan tautan baru.']);
         }
-        if (! $tautan->verifikasiEmpatDigit($kodeVerifikasi)) {
-            throw ValidationException::withMessages(['kode_verifikasi' => 'Kode verifikasi tidak sesuai.']);
-        }
-        // FR-59: tautan sekali pakai. Kode yang salah tidak menghanguskan tautan,
-        // tetapi pembukaan yang berhasil langsung menandainya terpakai.
         if ($tautan->sudahDipakai()) {
             throw ValidationException::withMessages([
                 'token' => 'Tautan akses ini sudah dipakai (sekali pakai). Minta kasir menerbitkan tautan baru.',
+            ]);
+        }
+        if (! $tautan->verifikasiEmpatDigit($kodeVerifikasi)) {
+            $terblokir = $tautan->catatGagalVerifikasi();
+            $this->audit->catat(null, 'GAGAL_KODE_PORTAL_NELAYAN', 'tautan_akses_nelayan', $tautan->getIdTautan(),
+                null, [
+                    'percobaan_gagal' => (int) $tautan->percobaan_gagal,
+                    'terblokir'       => $terblokir,
+                ]);
+            if ($terblokir) {
+                throw ValidationException::withMessages([
+                    'kode_verifikasi' => 'Tautan akses diblokir karena salah memasukkan kode verifikasi 3 kali. Minta kasir menerbitkan tautan baru.',
+                ]);
+            }
+            $sisa = TautanAksesNelayan::MAKS_PERCOBAAN_KODE - (int) $tautan->percobaan_gagal;
+            throw ValidationException::withMessages([
+                'kode_verifikasi' => "Kode verifikasi tidak sesuai. Sisa kesempatan: {$sisa} kali.",
             ]);
         }
 

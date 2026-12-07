@@ -66,6 +66,7 @@ Route::middleware(['auth', 'web.peran:KASIR'])->prefix('dasbor/kasir')->group(fu
 
     Route::get('/saldo', [KasirController::class, 'saldo'])->name('kasir.saldo');
     Route::post('/saldo/{id}/mutasi', [KasirController::class, 'mutasi'])->name('kasir.saldo.mutasi');
+    Route::post('/saldo/{id}/limit-kredit', [KasirController::class, 'aturLimitKredit'])->whereNumber('id')->name('kasir.saldo.limit-kredit');
 });
 
 // ---- pimpinan / dinas (A6) --------------------------------------------
@@ -73,6 +74,8 @@ Route::middleware(['auth', 'web.peran:PIMPINAN'])->prefix('dasbor/pimpinan')->gr
     Route::get('/ringkasan', [PimpinanController::class, 'ringkasan'])->name('pimpinan.ringkasan');
     Route::get('/laporan', [PimpinanController::class, 'laporan'])->name('pimpinan.laporan');
     Route::get('/laporan/{jenis}/csv', [PimpinanController::class, 'unduhCsv'])->name('pimpinan.laporan.csv');
+    Route::get('/laporan/{jenis}/pdf', [PimpinanController::class, 'unduhPdf'])->name('pimpinan.laporan.pdf');
+    Route::post('/tagihan/{id}/batalkan', [PimpinanController::class, 'batalkanTransaksi'])->whereNumber('id')->name('pimpinan.tagihan.batalkan');
     Route::get('/penyesuaian', [PimpinanController::class, 'penyesuaian'])->name('pimpinan.penyesuaian');
     Route::post('/penyesuaian/{id}/keputusan', [PimpinanController::class, 'putuskan'])->name('pimpinan.penyesuaian.putuskan');
 });
@@ -81,6 +84,11 @@ Route::middleware(['auth', 'web.peran:PIMPINAN'])->prefix('dasbor/pimpinan')->gr
 Route::middleware(['auth', 'web.peran:ADMINISTRATOR'])->prefix('dasbor/admin')->group(function () {
     Route::get('/master', [AdminController::class, 'master'])->name('admin.master');
     Route::post('/master/{entitas}', [AdminController::class, 'simpanMaster'])->name('admin.master.simpan');
+
+    Route::get('/kartu-nelayan', [AdminController::class, 'kartuNelayan'])->name('admin.kartu');
+    Route::post('/kartu-nelayan', [AdminController::class, 'terbitkanKartuNelayan'])->name('admin.kartu.terbitkan');
+    Route::post('/kartu-nelayan/{id}/blokir', [AdminController::class, 'blokirKartuNelayan'])->whereNumber('id')->name('admin.kartu.blokir');
+    Route::post('/kartu-nelayan/{id}/aktifkan', [AdminController::class, 'aktifkanKartuNelayan'])->whereNumber('id')->name('admin.kartu.aktifkan');
 
     Route::get('/pengguna', [AdminController::class, 'pengguna'])->name('admin.pengguna');
     Route::post('/pengguna', [AdminController::class, 'simpanPengguna'])->name('admin.pengguna.simpan');
@@ -91,4 +99,5 @@ Route::middleware(['auth', 'web.peran:ADMINISTRATOR'])->prefix('dasbor/admin')->
     Route::post('/lelang-jarak-jauh', [AdminController::class, 'saklarJarakJauh'])->name('admin.jarak-jauh');
 
     Route::get('/audit', [AdminController::class, 'audit'])->name('admin.audit');
+    Route::get('/audit/csv', [AdminController::class, 'auditCsv'])->name('admin.audit.csv');
 });

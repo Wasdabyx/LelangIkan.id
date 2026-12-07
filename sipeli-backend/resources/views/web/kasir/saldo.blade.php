@@ -96,52 +96,80 @@
                 </div>
             </div>
 
-            <div class="rounded-xl border border-slate-500 bg-white p-5">
-                <h3 class="text-sm font-semibold text-slate-900">Mutasi saldo baru</h3>
-                <p class="mt-1 text-xs text-slate-600">Penyesuaian wajib beralasan (min. 5 karakter) dan menunggu persetujuan pimpinan.</p>
-                <form method="POST" action="{{ route('kasir.saldo.mutasi', $rincian['pembeli']['id_pembeli']) }}" class="mt-3 space-y-3">
-                    @csrf
-                    <input type="hidden" name="cari" value="{{ $kataKunci }}">
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600" for="jenis">Jenis</label>
-                        <select id="jenis" name="jenis" class="mt-1 w-full rounded-lg border border-slate-500 px-3 py-2 text-sm">
-                            <option value="SETOR">Setor (tambah saldo)</option>
-                            <option value="PENARIKAN">Penarikan (kurangi saldo)</option>
-                            <option value="PENYESUAIAN">Penyesuaian (perlu persetujuan)</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600" for="nominal">Nominal (Rp)</label>
-                        <input id="nominal" name="nominal" type="number" min="0" step="100" required
-                               class="mt-1 w-full rounded-lg border border-slate-500 px-3 py-2 text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600" for="metode">Metode (setor/penarikan)</label>
-                        <select id="metode" name="metode" class="mt-1 w-full rounded-lg border border-slate-500 px-3 py-2 text-sm">
-                            <option value="TUNAI">TUNAI</option>
-                            <option value="TRANSFER">TRANSFER</option>
-                            <option value="QRIS">QRIS</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600" for="arah">Arah penyesuaian</label>
-                        <select id="arah" name="arah" class="mt-1 w-full rounded-lg border border-slate-500 px-3 py-2 text-sm">
-                            <option value="KREDIT">KREDIT (tambah)</option>
-                            <option value="DEBIT">DEBIT (kurang)</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600" for="referensi">Nomor referensi</label>
-                        <input id="referensi" name="referensi" maxlength="60"
-                               class="mt-1 w-full rounded-lg border border-slate-500 px-3 py-2 text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600" for="keterangan">Keterangan / alasan</label>
-                        <input id="keterangan" name="keterangan" maxlength="200"
-                               class="mt-1 w-full rounded-lg border border-slate-500 px-3 py-2 text-sm">
-                    </div>
-                    <button class="w-full rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">Simpan mutasi</button>
-                </form>
+            <div class="space-y-5">
+                <div class="rounded-xl border border-slate-500 bg-white p-5">
+                    <h3 class="text-sm font-semibold text-slate-900">Atur Limit Kredit (Bayar Tunai Pasca-Lelang)</h3>
+                    <p class="mt-1 text-xs text-slate-600">
+                        Memberi plafon daya beli agar pembeli bersaldo Rp0 tetap bisa menawar di lelang lalu melunasi tagihan secara <strong>TUNAI</strong> di loket kasir.
+                    </p>
+                    <form method="POST" action="{{ route('kasir.saldo.limit-kredit', $rincian['pembeli']['id_pembeli']) }}" class="mt-3 space-y-3">
+                        @csrf
+                        <input type="hidden" name="cari" value="{{ $kataKunci }}">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600" for="limit_kredit">Limit kredit (Rp)</label>
+                            <input id="limit_kredit" name="limit_kredit" type="number" min="0" step="1000" required
+                                   value="{{ (int) $rincian['limit_kredit'] }}"
+                                   class="mt-1 w-full rounded-lg border border-slate-500 px-3 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600" for="alasan_limit">Alasan / dasar verifikasi</label>
+                            <input id="alasan_limit" name="alasan" required minlength="5" maxlength="200"
+                                   placeholder="mis. Verifikasi KTP bakul tetap / bayar tunai"
+                                   class="mt-1 w-full rounded-lg border border-slate-500 px-3 py-2 text-sm">
+                        </div>
+                        <button class="w-full rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800">
+                            Simpan limit kredit
+                        </button>
+                    </form>
+                </div>
+
+                <div class="rounded-xl border border-slate-500 bg-white p-5">
+                    <h3 class="text-sm font-semibold text-slate-900">Mutasi saldo baru</h3>
+                    <p class="mt-1 text-xs text-slate-600">Penyesuaian wajib beralasan (min. 5 karakter) dan menunggu persetujuan pimpinan.</p>
+                    <form method="POST" action="{{ route('kasir.saldo.mutasi', $rincian['pembeli']['id_pembeli']) }}" class="mt-3 space-y-3">
+                        @csrf
+                        <input type="hidden" name="cari" value="{{ $kataKunci }}">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600" for="jenis">Jenis</label>
+                            <select id="jenis" name="jenis" class="mt-1 w-full rounded-lg border border-slate-500 px-3 py-2 text-sm">
+                                <option value="SETOR">Setor (tambah saldo)</option>
+                                <option value="PENARIKAN">Penarikan (kurangi saldo)</option>
+                                <option value="PENYESUAIAN">Penyesuaian (perlu persetujuan)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600" for="nominal">Nominal (Rp)</label>
+                            <input id="nominal" name="nominal" type="number" min="0" step="100" required
+                                   class="mt-1 w-full rounded-lg border border-slate-500 px-3 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600" for="metode">Metode (setor/penarikan)</label>
+                            <select id="metode" name="metode" class="mt-1 w-full rounded-lg border border-slate-500 px-3 py-2 text-sm">
+                                <option value="TUNAI">TUNAI</option>
+                                <option value="TRANSFER">TRANSFER</option>
+                                <option value="QRIS">QRIS</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600" for="arah">Arah penyesuaian</label>
+                            <select id="arah" name="arah" class="mt-1 w-full rounded-lg border border-slate-500 px-3 py-2 text-sm">
+                                <option value="KREDIT">KREDIT (tambah)</option>
+                                <option value="DEBIT">DEBIT (kurang)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600" for="referensi">Nomor referensi</label>
+                            <input id="referensi" name="referensi" maxlength="60"
+                                   class="mt-1 w-full rounded-lg border border-slate-500 px-3 py-2 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600" for="keterangan">Keterangan / alasan</label>
+                            <input id="keterangan" name="keterangan" maxlength="200"
+                                   class="mt-1 w-full rounded-lg border border-slate-500 px-3 py-2 text-sm">
+                        </div>
+                        <button class="w-full rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">Simpan mutasi</button>
+                    </form>
+                </div>
             </div>
         </div>
     @endif

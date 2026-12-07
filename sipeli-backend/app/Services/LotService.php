@@ -65,13 +65,18 @@ class LotService
     }
 
     /**
-     * Harga akhir per kg lot TERJUAL 7 hari terakhir.
-     * Tabel transaksi baru dibuat pada UC-04/UC-05, jadi untuk tahap ini masih kosong
-     * dan ALG-06 otomatis memakai langkah 2 (harga pembukaan terakhir).
+     * ALG-06 & QRY-06: harga akhir per kg transaksi lot terjual 7 hari terakhir
+     * untuk jenis ikan dan grade mutu yang sama (tidak termasuk transaksi dibatalkan).
      */
     private function hargaTerjualTujuhHari(int $idJenis, int $idGrade): array
     {
-        return [];
+        return \App\Models\TransaksiPenjualan::query()
+            ->where('status', '!=', \App\Enums\StatusTransaksi::DIBATALKAN->value)
+            ->where('waktu_transaksi', '>=', now()->subDays(7))
+            ->whereHas('lot.tangkapan', fn ($q) => $q->where('id_jenis', $idJenis)->where('id_grade', $idGrade))
+            ->pluck('harga_akhir_per_kg')
+            ->map(fn ($v) => (float) $v)
+            ->all();
     }
 
     private function median(array $nilai): float

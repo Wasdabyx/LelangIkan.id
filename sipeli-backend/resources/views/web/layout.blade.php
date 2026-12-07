@@ -21,6 +21,7 @@
         }
         if ($p->periksaKewenangan([\App\Enums\KodePeran::ADMINISTRATOR])) {
             $menu[] = ['admin.master', 'Data Master', 'admin.master'];
+            $menu[] = ['admin.kartu', 'Kartu Nelayan', 'admin.kartu'];
             $menu[] = ['admin.pengguna', 'Pengguna & Peran', 'admin.pengguna'];
             $menu[] = ['admin.konfigurasi', 'Konfigurasi', 'admin.konfigurasi'];
             $menu[] = ['admin.audit', 'Jejak Audit', 'admin.audit'];

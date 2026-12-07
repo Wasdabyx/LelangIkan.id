@@ -16,6 +16,7 @@ class PimpinanController extends Controller
         private RingkasanPimpinanService $ringkasan,
         private LaporanService $laporan,
         private DepositService $deposit,
+        private \App\Services\PembayaranService $pembayaran,
     ) {
     }
 
@@ -52,9 +53,10 @@ class PimpinanController extends Controller
         }
 
         return view('web.pimpinan.laporan', [
-            'dari'    => $dari,
-            'sampai'  => $sampai,
-            'laporan' => $this->laporan->semua((int) $request->user()->getIdTpi(), $dari, $sampai),
+            'dari'           => $dari,
+            'sampai'         => $sampai,
+            'laporan'        => $this->laporan->semua((int) $request->user()->getIdTpi(), $dari, $sampai),
+            'tagihanTerbuka' => $this->pembayaran->tagihanTerbuka($request->user()),
         ]);
     }
 
@@ -120,5 +122,20 @@ class PimpinanController extends Controller
         $this->deposit->putuskanPenyesuaian($request->user(), $id, $data['keputusan'] === 'SETUJU', $data['catatan'] ?? null);
 
         return back()->with('sukses', 'Keputusan tersimpan: ' . ($data['keputusan'] === 'SETUJU' ? 'penyesuaian disetujui.' : 'penyesuaian ditolak.'));
+    }
+
+    /** POST /dasbor/pimpinan/tagihan/{id}/batalkan (FR-32: pembatalan transaksi oleh Pimpinan/Supervisor) */
+    public function batalkanTransaksi(Request $request, int $id)
+    {
+        $data = $request->validate([
+            'alasan' => ['required', 'string', 'min:5', 'max:200'],
+        ], [
+            'alasan.required' => 'Alasan pembatalan wajib diisi.',
+            'alasan.min'      => 'Alasan pembatalan minimal 5 karakter.',
+        ]);
+
+        $trx = $this->pembayaran->batalkan($request->user(), $id, $data['alasan']);
+
+        return back()->with('sukses', "Transaksi {$trx->getKodeTransaksi()} berhasil dibatalkan.");
     }
 }

@@ -15,13 +15,14 @@ class Penawaran extends Model
 
     protected $fillable = [
         'id_sesi', 'id_pembeli', 'nominal', 'harga_per_kg', 'waktu_penawaran', 'status',
-        'kanal', 'kunci_idempotensi', 'alamat_terminal',
+        'kanal', 'perlu_tinjauan', 'kunci_idempotensi', 'alamat_terminal',
     ];
 
     protected $casts = [
         'nominal'         => 'decimal:2',
         'harga_per_kg'    => 'decimal:2',
         'waktu_penawaran' => 'datetime',
+        'perlu_tinjauan'  => 'boolean',
     ];
 
     public function getIdPenawaran(): int { return $this->id_penawaran; }
@@ -32,6 +33,7 @@ class Penawaran extends Model
     public function getWaktuPenawaran(): \DateTimeInterface { return $this->waktu_penawaran; }
     public function getStatus(): StatusPenawaran { return StatusPenawaran::from($this->status); }
     public function getKanal(): KanalPenawaran { return KanalPenawaran::from($this->kanal); }
+    public function isPerluTinjauan(): bool { return (bool) $this->perlu_tinjauan; }
     public function getKunciIdempotensi(): string { return $this->kunci_idempotensi; }
 
     public function sesi()

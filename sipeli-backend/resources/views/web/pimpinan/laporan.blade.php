@@ -161,4 +161,108 @@
             </div>
         </div>
     </div>
+
+    @php $cerdas = $laporan['analitik_cerdas'] ?? []; @endphp
+    <div class="grid gap-5 lg:grid-cols-3">
+        <div class="rounded-xl border border-slate-500 bg-white p-5">
+            <h3 class="text-sm font-semibold text-slate-900">Jam Puncak Kedatangan Kapal (FC-04)</h3>
+            <p class="mt-1 text-xs text-slate-600">Distribusi kedatangan kapal 30 hari terakhir</p>
+            @if (! empty($cerdas['distribusi_jam']))
+                <ul class="mt-3 space-y-1.5 text-sm">
+                    @foreach ($cerdas['distribusi_jam'] as $dj)
+                        <li class="flex justify-between border-b border-slate-100 pb-1">
+                            <span class="font-mono text-xs text-slate-700">{{ $dj['jam'] }}</span>
+                            <span class="font-semibold text-slate-900">{{ $dj['jumlah_kedatangan'] }} kapal</span>
+                        </li>
+                    @endforeach
+                </ul>
+            @else
+                <p class="mt-3 text-xs text-slate-600">Belum ada data kedatangan.</p>
+            @endif
+        </div>
+
+        <div class="rounded-xl border border-slate-500 bg-white p-5">
+            <h3 class="text-sm font-semibold text-slate-900">Peringatan Tren Harga Turun (FC-04)</h3>
+            <p class="mt-1 text-xs text-slate-600">Penurunan rata-rata &gt;10% selama 3 hari berturut-turut</p>
+            @if (! empty($cerdas['peringatan_harga_turun']))
+                <ul class="mt-3 space-y-2 text-xs">
+                    @foreach ($cerdas['peringatan_harga_turun'] as $ph)
+                        <li class="rounded-lg bg-rose-50 p-2.5 text-rose-900">
+                            <strong>{{ $ph['nama_jenis'] }}</strong> turun <strong>{{ $ph['turun_persen'] }}%</strong>
+                            ({{ Tampilan::rupiah($ph['harga_awal']) }} &rarr; {{ Tampilan::rupiah($ph['harga_akhir']) }}/kg)
+                        </li>
+                    @endforeach
+                </ul>
+            @else
+                <p class="mt-3 text-xs text-emerald-700">Harga seluruh jenis ikan stabil (tidak ada penurunan beruntun &gt;10%).</p>
+            @endif
+        </div>
+
+        <div class="rounded-xl border border-slate-500 bg-white p-5">
+            <h3 class="text-sm font-semibold text-slate-900">Pembeli Berisiko Tinggi (FC-05)</h3>
+            <p class="mt-1 text-xs text-slate-600">&ge; 2 tagihan lewat batas / dibatalkan dalam 30 hari</p>
+            @if (! empty($cerdas['pembeli_berisiko']))
+                <ul class="mt-3 space-y-1.5 text-xs">
+                    @foreach ($cerdas['pembeli_berisiko'] as $pb)
+                        <li class="flex justify-between rounded bg-amber-50 px-2.5 py-1.5 text-amber-900">
+                            <span>{{ $pb['nama_lengkap'] }} ({{ $pb['nama_pengguna'] }})</span>
+                            <span class="font-semibold">{{ $pb['jumlah_kasus'] }} kasus</span>
+                        </li>
+                    @endforeach
+                </ul>
+            @else
+                <p class="mt-3 text-xs text-emerald-700">Tidak ada pembeli berisiko tinggi pada 30 hari terakhir.</p>
+            @endif
+        </div>
+    </div>
+
+    {{-- FR-32: Pengawasan Tagihan Terbuka & Pembatalan Transaksi oleh Pimpinan --}}
+    <div class="rounded-xl border border-slate-500 bg-white">
+        <div class="flex items-center justify-between border-b border-slate-500 px-5 py-3">
+            <div>
+                <h3 class="text-sm font-semibold text-slate-900">Pengawasan &amp; Pembatalan Tagihan Terbuka (FR-32 &amp; FC-05)</h3>
+                <p class="text-xs text-slate-600">Pimpinan berwenang membatalkan transaksi bermasalah dengan alasan wajib tercatat pada audit.</p>
+            </div>
+            <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">{{ count($tagihanTerbuka ?? []) }}</span>
+        </div>
+        @if (empty($tagihanTerbuka))
+            <p class="px-5 py-6 text-center text-sm text-slate-600">Tidak ada tagihan terbuka saat ini.</p>
+        @else
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-600">
+                        <tr>
+                            <th class="px-4 py-2">Kode</th>
+                            <th class="px-4 py-2">Lot</th>
+                            <th class="px-4 py-2">Pembeli</th>
+                            <th class="px-4 py-2 text-right">Sisa Tagihan</th>
+                            <th class="px-4 py-2">Batas Bayar</th>
+                            <th class="px-4 py-2">Pembatalan Supervisor</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach ($tagihanTerbuka as $tt)
+                            <tr>
+                                <td class="px-4 py-2 font-medium">{{ $tt['kode_transaksi'] }}</td>
+                                <td class="px-4 py-2 text-xs">{{ $tt['kode_lot'] }} &middot; {{ $tt['nama_jenis'] }}</td>
+                                <td class="px-4 py-2">{{ $tt['nama_pembeli'] }}</td>
+                                <td class="px-4 py-2 text-right font-semibold text-rose-700">{{ Tampilan::rupiah($tt['sisa_tagihan']) }}</td>
+                                <td class="px-4 py-2 text-xs text-slate-600">{{ $tt['batas_bayar'] ?? '-' }}</td>
+                                <td class="px-4 py-2">
+                                    <form method="POST" action="{{ route('pimpinan.tagihan.batalkan', $tt['id_transaksi']) }}"
+                                          class="flex flex-wrap items-center gap-1.5"
+                                          onsubmit="return confirm('Batalkan transaksi {{ $tt['kode_transaksi'] }} dan kembalikan lot ke TIDAK_TERJUAL?')">
+                                        @csrf
+                                        <input name="alasan" required minlength="5" maxlength="200" placeholder="Alasan pembatalan (min. 5 karakter)"
+                                               class="w-56 rounded-md border border-slate-500 px-2 py-1 text-xs">
+                                        <button class="rounded-md bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-700">Batalkan</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </div>
 @endsection

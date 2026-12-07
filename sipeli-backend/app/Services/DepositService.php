@@ -55,6 +55,35 @@ class DepositService
         return $this->rangkumanSaldo($pembeli);
     }
 
+    /**
+     * UC-07 & DPPL SaldoPembeli::setLimitKredit: atur plafon limit kredit pembeli
+     * (agar pembeli tanpa saldo deposit dapat menawar di sesi lelang lalu membayar tunai di kasir).
+     */
+    public function aturLimitKredit(Pengguna $petugas, int $idPembeli, float $limitKredit, string $alasan): array
+    {
+        $pembeli = $this->kueriPembeli($petugas)->whereKey($idPembeli)->first();
+        if (! $pembeli) {
+            abort(404, 'Pembeli tidak ditemukan pada TPI Anda.');
+        }
+        if ($limitKredit < 0) {
+            $this->tolak('limit_kredit', 'Limit kredit tidak boleh bernilai negatif.');
+        }
+        if (mb_strlen(trim($alasan)) < 5) {
+            $this->tolak('alasan', 'Alasan penetapan limit kredit minimal 5 karakter.');
+        }
+
+        DB::transaction(function () use ($petugas, $pembeli, $limitKredit, $alasan) {
+            $saldo = SaldoPembeli::firstOrCreate(
+                ['id_pembeli' => $pembeli->getIdPengguna()],
+                ['saldo' => 0, 'limit_kredit' => 0, 'status' => 'AKTIF'],
+            );
+            $saldo = SaldoPembeli::whereKey($saldo->id_saldo)->lockForUpdate()->first();
+            $saldo->setLimitKredit($limitKredit, $petugas, trim($alasan));
+        });
+
+        return $this->rangkumanSaldo($pembeli);
+    }
+
     private function rangkumanSaldo(Pengguna $pembeli): array
     {
         $saldo = SaldoPembeli::firstOrCreate(

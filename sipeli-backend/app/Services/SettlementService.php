@@ -296,6 +296,15 @@ class SettlementService
             return;
         }
 
+        $akunNelayan = Pengguna::where('id_pemilik', $idPemilik)->first();
+        if ($akunNelayan) {
+            app(NotifikasiService::class)->kirimPembayaran(
+                $akunNelayan->getIdPengguna(),
+                "Settlement {$pembayaran->getKodeBukti()} dicairkan",
+                'Pembayaran hasil lelang kedatangan #' . $pembayaran->getIdKedatangan() . ' berstatus ' . $pembayaran->getStatus() . '.',
+            );
+        }
+
         try {
             event(new \App\Events\PeristiwaLelang((int) $kedatangan->getIdTpi(),
                 \App\Events\PeristiwaLelang::SETTLEMENT_DIBAYAR,

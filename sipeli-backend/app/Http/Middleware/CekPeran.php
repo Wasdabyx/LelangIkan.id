@@ -20,6 +20,20 @@ class CekPeran
         $diizinkan = array_filter(array_map([$this, 'keKodePeran'], $daftarPeran));
 
         if (! $pengguna || ! $pengguna->periksaKewenangan($diizinkan)) {
+            app(\App\Services\AuditService::class)->catat(
+                $pengguna,
+                'TOLAK_AKSES_PERAN',
+                'rute_api',
+                null,
+                null,
+                [
+                    'metode'          => $request->method(),
+                    'jalur'           => $request->path(),
+                    'peran_pengguna'  => $pengguna?->getIdPeran(),
+                    'peran_diizinkan' => array_map(fn (KodePeran $p) => $p->name, $diizinkan),
+                ],
+            );
+
             return response()->json([
                 'message' => 'Anda tidak memiliki hak akses untuk fungsi ini.',
             ], 403);

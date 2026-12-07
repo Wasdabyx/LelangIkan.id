@@ -238,4 +238,25 @@ class KasirController extends Controller
             ->route('kasir.saldo', ['pembeli' => $id, 'cari' => $request->query('cari')])
             ->with('sukses', 'Mutasi saldo tercatat. Transaksi di atas batas kewenangan kasir menunggu persetujuan pimpinan.');
     }
+
+    /** POST /dasbor/kasir/saldo/{id}/limit-kredit (plafon bayar tunai pasca-lelang) */
+    public function aturLimitKredit(Request $request, int $id)
+    {
+        $data = $request->validate([
+            'limit_kredit' => ['required', 'numeric', 'min:0', 'max:9999999999'],
+            'alasan'       => ['required', 'string', 'min:5', 'max:200'],
+        ], [
+            'limit_kredit.required' => 'Limit kredit wajib diisi.',
+            'limit_kredit.min'      => 'Limit kredit tidak boleh kurang dari Rp0.',
+            'alasan.required'       => 'Alasan penetapan limit kredit wajib diisi.',
+            'alasan.min'            => 'Alasan minimal 5 karakter.',
+        ]);
+
+        $rincian = $this->deposit->aturLimitKredit($request->user(), $id, (float) $data['limit_kredit'], $data['alasan']);
+
+        return redirect()
+            ->route('kasir.saldo', ['pembeli' => $id, 'cari' => $request->input('cari', '')])
+            ->with('sukses', 'Limit kredit diperbarui menjadi ' . \App\Support\Tampilan::rupiah($rincian['limit_kredit'])
+                . '. Daya beli efektif sekarang ' . \App\Support\Tampilan::rupiah($rincian['daya_beli_efektif']) . '.');
+    }
 }

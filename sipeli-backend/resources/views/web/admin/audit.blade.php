@@ -7,6 +7,17 @@
 @section('isi')
     <form method="GET" class="flex flex-wrap items-end gap-2 rounded-xl border border-slate-500 bg-white px-5 py-3">
         <div>
+            <label class="block text-xs font-medium text-slate-600" for="id_pengguna">Pengguna</label>
+            <select id="id_pengguna" name="id_pengguna" class="mt-1 w-44 rounded-lg border border-slate-500 px-2.5 py-1.5 text-sm">
+                <option value="">Semua pengguna</option>
+                @foreach ($pengguna ?? [] as $u)
+                    <option value="{{ $u->id_pengguna }}" @selected((int) ($filter['id_pengguna'] ?? 0) === (int) $u->id_pengguna)>
+                        {{ $u->nama_lengkap }} ({{ $u->nama_pengguna }})
+                    </option>
+                @endforeach
+            </select>
+        </div>
+        <div>
             <label class="block text-xs font-medium text-slate-600" for="entitas">Entitas</label>
             <input id="entitas" name="entitas" value="{{ $filter['entitas'] ?? '' }}" placeholder="mis. transaksi_penjualan"
                    class="mt-1 w-44 rounded-lg border border-slate-500 px-3 py-1.5 text-sm">
@@ -25,6 +36,8 @@
             <input id="sampai" type="date" name="sampai" value="{{ $filter['sampai'] ?? '' }}" class="mt-1 rounded-lg border border-slate-500 px-3 py-1.5 text-sm">
         </div>
         <button class="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">Saring</button>
+        <a href="{{ route('admin.audit.csv', array_filter($filter ?? [])) }}"
+           class="rounded-lg border border-slate-500 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Ekspor CSV</a>
         <a href="{{ route('admin.audit') }}" class="rounded-lg border border-slate-500 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">Reset</a>
     </form>
 

@@ -47,22 +47,32 @@ class LelangService
     }
 
     /**
-     * Tabel IV.7 LOT_DIPANTAU_DIBUKA: beri tahu pembeli yang memantau lot ini bahwa lelang dimulai.
+     * Tabel IV.7 LOT_DIPANTAU_DIBUKA & FR-64: beri tahu pembeli yang memantau lot ini (bila notifikasi_aktif = true)
+     * bahwa lelang dimulai, disertai penanda apakah harga pembukaan/awal sudah melewati harga_maksimum mereka.
      * Pengiriman per pembeli pada kanal privat pembeli.{id} agar tidak membocorkan daftar pemantau.
      */
     private function siarkanKePemantau(SesiLelang $sesi): void
     {
-        $pemantau = \App\Models\DaftarPantauan::where('id_lot', $sesi->getIdLot())->pluck('id_pembeli')->unique();
-        $muatan = [
-            'id_lot'   => $sesi->getIdLot(),
-            'kode_lot' => $sesi->lot?->getKodeLot(),
-            'id_sesi'  => $sesi->getIdSesi(),
-            'mode'     => $sesi->getMode()->value,
-            'batas_harga_dilewati' => false,
-        ];
+        $sesi->loadMissing('lot');
+        $hargaAwalSesi = $sesi->getMode() === \App\Enums\ModeLelang::TURUN
+            ? (float) $sesi->getHargaAwal()
+            : (float) ($sesi->lot?->getHargaPembukaan() ?? 0);
 
-        foreach ($pemantau as $idPembeli) {
-            $this->siarkan(null, \App\Events\PeristiwaLelang::LOT_DIPANTAU_DIBUKA, $muatan, 'pembeli.' . $idPembeli);
+        $daftarPantau = DaftarPantauan::where('id_lot', $sesi->getIdLot())
+            ->where('notifikasi_aktif', true)
+            ->get();
+
+        foreach ($daftarPantau as $pantau) {
+            $batasMaks = $pantau->getHargaMaksimum() !== null ? (float) $pantau->getHargaMaksimum() : null;
+            $muatan = [
+                'id_lot'               => $sesi->getIdLot(),
+                'kode_lot'             => $sesi->lot?->getKodeLot(),
+                'id_sesi'              => $sesi->getIdSesi(),
+                'mode'                 => $sesi->getMode()->value,
+                'batas_harga_dilewati' => $batasMaks !== null && $hargaAwalSesi > $batasMaks,
+            ];
+            $this->siarkan(null, \App\Events\PeristiwaLelang::LOT_DIPANTAU_DIBUKA, $muatan, 'pembeli.' . $pantau->getIdPembeli());
+            app(NotifikasiService::class)->kirimLotDipantauDibuka($pantau->getIdPembeli(), $sesi->getIdLot());
         }
     }
 
@@ -229,6 +239,11 @@ class LelangService
                 . 'Penawaran hanya dapat dilakukan di tempat melalui petugas operator.');
         }
 
+        // SKPL IV.D & NFR-13: batas laju penawaran 3 permintaan per detik per pengguna.
+        if ($kanal === KanalPenawaran::JARAK_JAUH) {
+            $this->batasiLajuTawaran($pembeli);
+        }
+
         try {
             $hasil = DB::transaction(function () use ($pembeli, $idSesi, $hargaPerKg, $kunci, $ip, $kanal) {
                 // Langkah 3: kunci baris sesi
@@ -289,6 +304,7 @@ class LelangService
                 if ($tertinggi) {
                     $tertinggi->tandaiTertinggal();
                 }
+                $perluTinjauan = $this->periksaAnomaliHarga($sesi->lot, $hargaPerKg);
                 $penawaran = Penawaran::create([
                     'id_sesi'           => $sesi->getIdSesi(),
                     'id_pembeli'        => $pembeli->getIdPengguna(),
@@ -297,6 +313,7 @@ class LelangService
                     'waktu_penawaran'   => now(),
                     'status'            => StatusPenawaran::TERTINGGI->value,
                     'kanal'             => $kanal->value,
+                    'perlu_tinjauan'    => $perluTinjauan,
                     'kunci_idempotensi' => $kunci,
                     'alamat_terminal'   => $ip,
                 ]);
@@ -358,6 +375,7 @@ class LelangService
             'waktu_penawaran'    => $akhir,
             'inisial_penawar'    => $this->inisial($penawaran),
             'jumlah_penawaran'   => $sesi->daftarPenawaran()->count(),
+            'perlu_tinjauan'     => $penawaran->isPerluTinjauan(),
         ]);
 
         // OUTBID ditujukan ke klien penawar sebelumnya; aplikasi menyaringnya berdasarkan id_pembeli.
@@ -372,6 +390,9 @@ class LelangService
             'id_pembeli'      => $sebelumnya?->getIdPembeli(),
             'pesan'           => 'Tawaran Anda tertinggal. Harga tertinggi sekarang ' . $this->rp($harga) . '/kg.',
         ]);
+        if ($sebelumnya) {
+            app(NotifikasiService::class)->kirimTertinggal($sebelumnya->getIdPembeli(), $sesi->getIdSesi(), $harga);
+        }
 
         if ((int) $sesi->getJumlahPerpanjangan() > 0) {
             $this->siarkan($idTpi, \App\Events\PeristiwaLelang::DIPERPANJANG, [
@@ -403,6 +424,10 @@ class LelangService
             && (string) Konfigurasi::nilai('lelang_jarak_jauh_aktif', '1') !== '1') {
             $this->tolak('ambil', 'Lelang jarak jauh sedang dimatikan administrator. '
                 . 'Pengambilan harga hanya dapat dilakukan di tempat melalui petugas operator.');
+        }
+
+        if ($kanal === KanalPenawaran::JARAK_JAUH) {
+            $this->batasiLajuTawaran($pembeli);
         }
 
         try {
@@ -531,6 +556,10 @@ class LelangService
             'alasan_penutupan' => $alasan,
         ]);
 
+        if ($pemenang && $sesi->transaksi) {
+            app(NotifikasiService::class)->kirimMenang($pemenang->getIdPembeli(), $sesi->transaksi->getIdTransaksi());
+        }
+
         return $sesi;
     }
 
@@ -638,18 +667,21 @@ class LelangService
             'jumlah_peserta'        => DaftarPantauan::where('id_lot', $sesi->getIdLot())->count(),
             'waktu_mulai'           => $sesi->getWaktuMulai()->format('Y-m-d H:i:s'),
             'riwayat'               => $semua->take(10)->map(fn (Penawaran $p) => [
-                'penawar'      => $label($p),
-                'harga_per_kg' => $p->getHargaPerKg(),
-                'waktu'        => $p->getWaktuPenawaran()->format('H:i:s'),
-                'tertinggi'    => $p->status === StatusPenawaran::TERTINGGI->value,
+                'penawar'        => $label($p),
+                'harga_per_kg'   => $p->getHargaPerKg(),
+                'waktu'          => $p->getWaktuPenawaran()->format('H:i:s'),
+                'tertinggi'      => $p->status === StatusPenawaran::TERTINGGI->value,
                 // FR-63: operator perlu tahu tawaran ini masuk lewat aplikasi atau dicatat di tempat.
-                'kanal'        => $p->kanal ?? 'JARAK_JAUH',
+                'kanal'          => $p->kanal ?? 'JARAK_JAUH',
+                // FC-03 / ALG-07: tanda PERLU_TINJAUAN untuk operator pada tawaran pencilan.
+                'perlu_tinjauan' => $sebagaiOperator ? $p->isPerluTinjauan() : false,
             ])->values()->all(),
         ];
 
         if ($sebagaiOperator) {
             $data['penawar_tertinggi'] = $tertinggi?->pembeli->getNamaLengkap();
             $data['alasan_tutup'] = $sesi->getAlasanTutup();
+            $data['jumlah_perlu_tinjauan'] = $semua->filter(fn (Penawaran $p) => $p->isPerluTinjauan())->count();
         } else {
             $sayaTerakhir = $semua->firstWhere('id_pembeli', $idSaya);
             $data['posisi'] = ! $sayaTerakhir ? 'BELUM_MENAWAR'
@@ -791,6 +823,72 @@ class LelangService
     public function idTpi(Pengguna $pengguna): int
     {
         return $pengguna->getIdTpi() ?? (int) Konfigurasi::nilai('id_tpi_aktif', 1);
+    }
+
+    /**
+     * FC-03 & ALG-07 (SKPL Bagian III.A.5): deteksi pencilan harga di atas Q3 + 1.5 * IQR
+     * berdasarkan minimal 5 transaksi 7 hari terakhir untuk jenis ikan dan grade mutu yang sama.
+     * Tawaran TIDAK ditolak; hanya diberi tanda `perlu_tinjauan = true` untuk operator.
+     */
+    public function periksaAnomaliHarga(LotLelang $lot, float $hargaPerKg): bool
+    {
+        $lot->loadMissing('tangkapan');
+        $tangkapan = $lot->tangkapan;
+        if (! $tangkapan) {
+            return false;
+        }
+
+        $hargaHistoris = TransaksiPenjualan::query()
+            ->where('status', '!=', \App\Enums\StatusTransaksi::DIBATALKAN->value)
+            ->where('waktu_transaksi', '>=', now()->subDays(7))
+            ->whereHas('lot.tangkapan', fn ($q) => $q
+                ->where('id_jenis', $tangkapan->getIdJenis())
+                ->where('id_grade', $tangkapan->getIdGrade()))
+            ->pluck('harga_akhir_per_kg')
+            ->map(fn ($v) => (float) $v)
+            ->all();
+
+        if (count($hargaHistoris) < 5) {
+            return false;
+        }
+
+        sort($hargaHistoris);
+        $q1 = $this->kuartil($hargaHistoris, 0.25);
+        $q3 = $this->kuartil($hargaHistoris, 0.75);
+        $iqr = $q3 - $q1;
+
+        return $hargaPerKg > ($q3 + 1.5 * $iqr);
+    }
+
+    private function kuartil(array $terurut, float $p): float
+    {
+        $n = count($terurut);
+        if ($n === 0) {
+            return 0.0;
+        }
+        if ($n === 1) {
+            return (float) $terurut[0];
+        }
+        $pos = ($n - 1) * $p;
+        $bawah = (int) floor($pos);
+        $atas = (int) ceil($pos);
+        if ($bawah === $atas) {
+            return (float) $terurut[$bawah];
+        }
+
+        return (float) $terurut[$bawah] + ($pos - $bawah) * ((float) $terurut[$atas] - (float) $terurut[$bawah]);
+    }
+
+    /** SKPL IV.D & NFR-13: batas 3 permintaan penawaran per detik per pembeli (balas HTTP 429). */
+    private function batasiLajuTawaran(Pengguna $pembeli): void
+    {
+        $kunci = 'lelang:tawar:' . $pembeli->getIdPengguna();
+        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($kunci, 3)) {
+            throw new HttpResponseException(response()->json([
+                'message' => 'Terlalu banyak permintaan penawaran (maksimal 3 tawaran per detik). Coba lagi sesaat.',
+            ], 429));
+        }
+        \Illuminate\Support\Facades\RateLimiter::hit($kunci, 1);
     }
 
     private function rp(float $n): string
