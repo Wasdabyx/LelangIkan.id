@@ -229,4 +229,83 @@ class AlgoritmaLelangDanPortalTest extends TestCase
         );
         $this->assertEquals(3_000_000.0, SaldoPembeli::dayaBeli($pembeliTunai->id_pengguna));
     }
+
+    public function test_penawaran_gagal_bila_di_bawah_harga_minimum_atau_di_atas_10x_pembukaan(): void
+    {
+        $lelang = app(LelangService::class);
+        $lot = $this->buatLotSiap(50, 20_000);
+        $sesi = $lelang->buka($this->operator, $lot->id_lot, 60, 1_000, 'NAIK');
+
+        try {
+            $lelang->ajukanTawaran(
+                $this->pembeli1, $sesi->id_sesi, 19_000, (string) Str::uuid(), '127.0.0.1', KanalPenawaran::DI_TEMPAT,
+            );
+            $this->fail('Seharusnya ditolak karena harga di bawah harga pembukaan.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('harga_per_kg', $e->errors());
+        }
+
+        try {
+            $lelang->ajukanTawaran(
+                $this->pembeli1, $sesi->id_sesi, 250_000, (string) Str::uuid(), '127.0.0.1', KanalPenawaran::DI_TEMPAT,
+            );
+            $this->fail('Seharusnya ditolak karena harga > 10x harga pembukaan.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('harga_per_kg', $e->errors());
+        }
+    }
+
+    public function test_penawaran_gagal_bila_daya_beli_kurang_atau_sudah_penawar_tertinggi(): void
+    {
+        $lelang = app(LelangService::class);
+        $lot = $this->buatLotSiap(200, 20_000);
+        $sesi = $lelang->buka($this->operator, $lot->id_lot, 60, 1_000, 'NAIK');
+
+        try {
+            // 200 kg x Rp30.000 = Rp6.000.000 > saldo pembeli1 (Rp5.000.000)
+            $lelang->ajukanTawaran(
+                $this->pembeli1, $sesi->id_sesi, 30_000, (string) Str::uuid(), '127.0.0.1', KanalPenawaran::DI_TEMPAT,
+            );
+            $this->fail('Seharusnya ditolak karena daya beli tidak cukup.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('harga_per_kg', $e->errors());
+        }
+
+        // Tawaran valid: 200 kg x Rp22.000 = Rp4.400.000 <= Rp5.000.000
+        $kunci = (string) Str::uuid();
+        [$pertama, $dup1] = $lelang->ajukanTawaran(
+            $this->pembeli1, $sesi->id_sesi, 22_000, $kunci, '127.0.0.1', KanalPenawaran::DI_TEMPAT,
+        );
+        $this->assertFalse($dup1);
+
+        // Idempotensi: kunci yang sama mengembalikan baris yang sama dengan penanda duplikat = true
+        [$kedua, $dup2] = $lelang->ajukanTawaran(
+            $this->pembeli1, $sesi->id_sesi, 22_000, $kunci, '127.0.0.1', KanalPenawaran::DI_TEMPAT,
+        );
+        $this->assertTrue($dup2);
+        $this->assertEquals($pertama->id_penawaran, $kedua->id_penawaran);
+
+        // Penawar tertinggi mencoba menawar lagi dengan kunci baru -> ditolak
+        $this->expectException(ValidationException::class);
+        $lelang->ajukanTawaran(
+            $this->pembeli1, $sesi->id_sesi, 24_000, (string) Str::uuid(), '127.0.0.1', KanalPenawaran::DI_TEMPAT,
+        );
+    }
+
+    public function test_usulan_harga_fallback_harga_terakhir_dan_kosong(): void
+    {
+        $jenisBaru = JenisIkan::create(['nama_jenis' => 'Tenggiri', 'kategori' => 'PELAGIS_BESAR', 'satuan' => 'KG', 'status' => true]);
+        $lotSvc = app(LotService::class);
+
+        // Cabang kosong (belum ada riwayat sama sekali)
+        $kosong = $lotSvc->usulanHarga($jenisBaru->id_jenis, $this->grade->id_grade);
+        $this->assertNull($kosong['harga']);
+        $this->assertNull($kosong['metode']);
+
+        // Cabang fallback HARGA_TERAKHIR (< 3 transaksi terjual, tetapi ada lot sebelumnya)
+        $this->buatLotSiap(40, 27_300);
+        $fallback = $lotSvc->usulanHarga($this->jenis->id_jenis, $this->grade->id_grade);
+        $this->assertEquals('HARGA_TERAKHIR', $fallback['metode']);
+        $this->assertEquals(27_500.0, $fallback['harga']); // dibulatkan ke atas kelipatan Rp500
+    }
 }

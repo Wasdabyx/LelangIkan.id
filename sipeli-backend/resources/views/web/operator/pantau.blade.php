@@ -189,11 +189,12 @@
                 el('ringkas-lot').textContent = data.lot.nama_jenis + ' grade ' + data.lot.kode_grade
                     + ' · ' + Number(data.lot.berat_aktual).toLocaleString('id-ID') + ' kg · ' + data.lot.nama_kapal;
 
+                const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
                 const badan = el('riwayat');
                 badan.innerHTML = data.riwayat.length
                     ? data.riwayat.map((r) => '<tr>'
-                        + '<td class="px-5 py-2 font-mono text-xs text-slate-600">' + r.waktu + '</td>'
-                        + '<td class="px-5 py-2">' + r.penawar + '</td>'
+                        + '<td class="px-5 py-2 font-mono text-xs text-slate-600">' + esc(r.waktu) + '</td>'
+                        + '<td class="px-5 py-2">' + esc(r.penawar) + '</td>'
                         + '<td class="px-5 py-2 text-right font-medium">' + rupiah(r.harga_per_kg) + '</td>'
                         + '<td class="px-5 py-2 text-xs">' + (r.kanal === 'DI_TEMPAT'
                             ? '<span class="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">Di tempat</span>'

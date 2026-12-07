@@ -80,22 +80,23 @@
             return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
         };
         const kotak = document.getElementById('papan');
+        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
         function kartu(s) {
             return '<div class="rounded-2xl bg-slate-900 p-6 ring-1 ring-white/10">'
                 + '<div class="flex items-start justify-between"><div>'
-                + '<div class="font-mono text-sm text-slate-600">' + s.kode_lot + '</div>'
-                + '<div class="text-2xl font-bold">' + (s.nama_jenis || '-') + ' · Grade ' + (s.kode_grade || '-') + '</div>'
-                + '<div class="text-sm text-slate-600">' + (s.nama_kapal || '-') + ' · ' + angka(s.berat_estimasi) + ' kg</div>'
-                + '</div><div class="rounded-xl bg-slate-800 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-amber-300">' + s.mode + '</div></div>'
+                + '<div class="font-mono text-sm text-slate-600">' + esc(s.kode_lot) + '</div>'
+                + '<div class="text-2xl font-bold">' + esc(s.nama_jenis || '-') + ' · Grade ' + esc(s.kode_grade || '-') + '</div>'
+                + '<div class="text-sm text-slate-600">' + esc(s.nama_kapal || '-') + ' · ' + angka(s.berat_estimasi) + ' kg</div>'
+                + '</div><div class="rounded-xl bg-slate-800 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-amber-300">' + esc(s.mode) + '</div></div>'
                 + '<div class="mt-5 flex items-end justify-between gap-4"><div>'
                 + '<div class="text-xs uppercase tracking-widest text-slate-600">Harga/kg</div>'
                 + '<div class="font-mono text-5xl font-extrabold tabular-nums text-emerald-300">' + angka(s.harga_tertinggi) + '</div>'
-                + '<div class="text-sm text-slate-600">Pembukaan ' + rupiah(s.harga_pembukaan) + ' · ' + s.jumlah_penawaran + ' penawaran</div>'
+                + '<div class="text-sm text-slate-600">Pembukaan ' + rupiah(s.harga_pembukaan) + ' · ' + Number(s.jumlah_penawaran || 0) + ' penawaran</div>'
                 + '</div><div class="text-right">'
                 + '<div class="text-xs uppercase tracking-widest text-slate-600">Sisa waktu</div>'
                 + '<div class="font-mono text-5xl font-extrabold tabular-nums ' + (s.sisa_detik <= 10 ? 'text-rose-400' : 'text-white') + '">' + detik(s.sisa_detik) + '</div>'
-                + (s.inisial_penawar ? '<div class="text-sm text-slate-600">Penawar: <span class="font-bold text-amber-300">' + s.inisial_penawar + '</span></div>' : '')
+                + (s.inisial_penawar ? '<div class="text-sm text-slate-600">Penawar: <span class="font-bold text-amber-300">' + esc(s.inisial_penawar) + '</span></div>' : '')
                 + '</div></div></div>';
         }
 
