@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
  * jarak jauh (BT-03) tanpa mengganggu lelang di tempat.
  *
  * Semua aturan lelang (harga minimum, daya beli, perpanjangan, penyiaran peristiwa)
- * tetap dijalankan oleh LelangService yang sama dengan aplikasi mobile — tidak ada
+ * tetap dijalankan oleh LelangService yang sama dengan aplikasi mobile - tidak ada
  * aturan kedua yang bisa menyimpang.
  */
 class TerminalLelangService

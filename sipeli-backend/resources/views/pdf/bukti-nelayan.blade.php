@@ -36,9 +36,9 @@
         <tr><td style="width:110px">Nama pemilik</td><td>: {{ $p['nama_pemilik'] }}</td></tr>
         <tr><td>Kapal</td><td>: {{ $p['nama_kapal'] }}</td></tr>
         <tr><td>Rekening</td><td>: {{ $p['no_rekening'] ?: '-' }}</td></tr>
-        <tr><td>Cara pencairan</td><td>: {{ $p['cara_pencairan'] ?: '-' }}
+        <tr><td>Cara pencairan</td><td>: {{ \App\Support\Tampilan::labelCaraCair($p['cara_pencairan'] ?: null) }}
             @if($p['nomor_referensi']) (ref. {{ $p['nomor_referensi'] }}) @endif</td></tr>
-        <tr><td>Status</td><td>: {{ $p['status'] }} &middot; dibayar Rp{{ number_format((float) $p['total_dibayar'], 0, ',', '.') }}</td></tr>
+        <tr><td>Status</td><td>: {{ \App\Support\Tampilan::labelStatus($p['status']) }} &middot; dibayar Rp{{ number_format((float) $p['total_dibayar'], 0, ',', '.') }}</td></tr>
     </table>
 
     <table style="margin-top:10px">
@@ -83,7 +83,7 @@
         Tanda tangan: ______________________
     </div>
     <div class="kaki">
-        Dokumen dihasilkan sistem LELANGIKAN.ID (versi 1.1). Transfer dan kartu nelayan masih disimulasikan.
+        Dokumen resmi yang diterbitkan oleh sistem LELANGIKAN.ID.
     </div>
 </body>
 </html>

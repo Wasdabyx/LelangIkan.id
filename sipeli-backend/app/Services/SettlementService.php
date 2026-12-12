@@ -118,7 +118,7 @@ class SettlementService
         }
         if ($potonganLain > 0 && trim((string) $keterangan) === '') {
             throw ValidationException::withMessages([
-                'keterangan_potongan' => 'Keterangan wajib diisi bila ada potongan lain (FR-39).',
+                'keterangan_potongan' => 'Keterangan wajib diisi bila ada potongan lain.',
             ]);
         }
 
@@ -213,7 +213,7 @@ class SettlementService
                 'nomor_referensi'  => $referensi,
                 'waktu'            => now(),
                 'id_kasir'         => $kasir->getIdPengguna(),
-                'keterangan'       => $cara === PembayaranNelayan::TUNAI ? 'Pencairan tunai di kasir TPI' : 'Pencairan simulasi versi 1.1',
+                'keterangan'       => $cara === PembayaranNelayan::TUNAI ? 'Pencairan tunai di kasir TPI' : 'Pencairan non-tunai TPI',
             ]);
 
             $pembayaran->cara_pencairan = $cara;

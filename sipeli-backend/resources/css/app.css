@@ -1,3 +1,35 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+    body {
+        color: #102A43;
+        background-color: #F5F7FA;
+        font-variant-numeric: tabular-nums;
+    }
+
+    input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+    select,
+    textarea {
+        border-radius: 0.375rem;
+        border-color: #7B8794;
+        color: #102A43;
+        background-color: #FFFFFF;
+        transition: border-color 120ms ease, box-shadow 120ms ease;
+    }
+
+    input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):focus,
+    select:focus,
+    textarea:focus {
+        outline: none;
+        border-color: #0B4F6C;
+        box-shadow: 0 0 0 2px rgba(11, 79, 108, 0.16);
+    }
+
+    button,
+    a[class*="bg-"],
+    a[class*="border"] {
+        transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+}

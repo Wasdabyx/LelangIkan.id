@@ -279,7 +279,7 @@ class DatabaseSeeder extends Seeder
         }
 
         DB::transaction(function () use ($lotSiap, $operator, $pembeli, $kasir, $tarif) {
-            $this->bukaSesiDemo($lotSiap[0], $operator, 600);
+            $this->bukaSesiDemo($lotSiap[0], $operator, 1800);
             $this->buatPantauanDemo($pembeli, $lotSiap[0], 9001);
 
             $sesiSebagian = $this->tutupSesiTerjualDemo($lotSiap[1], $operator, $pembeli, 9002, 2);
@@ -323,6 +323,24 @@ class DatabaseSeeder extends Seeder
             $this->tutupSesiDemo($sesiTidakTerjual);
             $lotSiap[3]->pindahStatus(StatusLot::TIDAK_TERJUAL);
             $this->buatPantauanDemo($pembeli, $lotSiap[3], 9004);
+
+            $saldoDemo = \App\Models\SaldoPembeli::updateOrCreate(
+                ['id_pembeli' => $pembeli->getIdPengguna()],
+                ['saldo' => 25000000, 'limit_kredit' => 5000000, 'status' => 'AKTIF'],
+            );
+            \App\Models\MutasiSaldo::firstOrCreate(
+                ['id_saldo' => $saldoDemo->id_saldo, 'keterangan' => 'Setoran deposit awal demo TPI'],
+                [
+                    'jenis'       => 'SETOR',
+                    'arah'        => 'KREDIT',
+                    'nominal'     => '25000000',
+                    'saldo_akhir' => '25000000',
+                    'metode'      => 'TUNAI',
+                    'status'      => 'BERHASIL',
+                    'id_kasir'    => $kasir->getIdPengguna(),
+                    'waktu'       => now()->subMinutes(30),
+                ],
+            );
         });
     }
 

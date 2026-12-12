@@ -72,7 +72,7 @@ class KasirController extends Controller
             $data['nomor_referensi'] ?? null,
         );
 
-        return back()->with('sukses', 'Pembayaran tagihan ' . $trx->getKodeTransaksi() . ' tercatat. Status: ' . $trx->getStatus()->value . '.');
+        return back()->with('sukses', 'Pembayaran tagihan ' . $trx->getKodeTransaksi() . ' tercatat (' . \App\Support\Tampilan::labelStatus($trx->getStatus()->value) . ').');
     }
 
     /** GET /dasbor/kasir/settlement */
@@ -223,7 +223,7 @@ class KasirController extends Controller
             'jenis.required'   => 'Jenis mutasi wajib dipilih.',
         ]);
 
-        $this->deposit->buatMutasi(
+        $mutasi = $this->deposit->buatMutasi(
             $request->user(),
             $id,
             $data['jenis'],
@@ -234,9 +234,13 @@ class KasirController extends Controller
             $data['keterangan'] ?? null,
         );
 
+        $pesan = $mutasi->status === 'MENUNGGU_PERSETUJUAN'
+            ? 'Pengajuan penyesuaian saldo berhasil dicatat dan sedang menunggu persetujuan pimpinan.'
+            : 'Mutasi saldo berhasil dicatat dan saldo pembeli telah diperbarui.';
+
         return redirect()
-            ->route('kasir.saldo', ['pembeli' => $id, 'cari' => $request->query('cari')])
-            ->with('sukses', 'Mutasi saldo tercatat. Transaksi di atas batas kewenangan kasir menunggu persetujuan pimpinan.');
+            ->route('kasir.saldo', ['pembeli' => $id, 'cari' => $request->input('cari', '')])
+            ->with('sukses', $pesan);
     }
 
     /** POST /dasbor/kasir/saldo/{id}/limit-kredit (plafon bayar tunai pasca-lelang) */

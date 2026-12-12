@@ -51,7 +51,7 @@ class AuditController extends Controller
             null, ['metode' => $request->method(), 'jalur' => $request->path()]);
 
         return response()->json([
-            'message' => 'Catatan audit tidak dapat diubah atau dihapus oleh peran mana pun (FR-54).',
+            'message' => 'Catatan audit bersifat permanen dan tidak dapat diubah atau dihapus.',
         ], 403);
     }
 }

@@ -262,7 +262,7 @@ class LelangService
                 }
 
                 // Pembeli yang sudah tertinggi tidak perlu menaikkan tawarannya sendiri.
-                // Hanya kolom yang dipakai yang diambil (bukan SELECT *) — lebih ringan di dalam kunci.
+                // Hanya kolom yang dipakai yang diambil (bukan SELECT *) - lebih ringan di dalam kunci.
                 $tertinggi = Penawaran::where('id_sesi', $sesi->getIdSesi())
                     ->where('status', StatusPenawaran::TERTINGGI->value)
                     ->orderByDesc('harga_per_kg')

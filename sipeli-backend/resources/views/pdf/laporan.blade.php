@@ -30,7 +30,7 @@
 
     @if($jenis === 'harga')
         <table class="kpi"><tr><td><div class="label">Volume terjual</div><div class="nilai">{{ number_format($laporan['harga_dan_volume']['total']['volume_kg'], 2, ',', '.') }} kg</div></td><td><div class="label">Nilai transaksi</div><div class="nilai">Rp{{ number_format($laporan['harga_dan_volume']['total']['nilai'], 0, ',', '.') }}</div></td></tr></table>
-        <h2>Volume, nilai, dan harga rata-rata per jenis dan grade (FR-44)</h2>
+        <h2>Volume, nilai, dan harga rata-rata per jenis dan grade</h2>
         <table>
             <thead><tr><th>Jenis ikan</th><th>Grade</th><th class="angka">Trx</th><th class="angka">Volume (kg)</th>
                 <th class="angka">Nilai</th><th class="angka">Harga rata-rata</th><th class="angka">Min</th><th class="angka">Maks</th></tr></thead>
@@ -48,7 +48,7 @@
 
     @elseif($jenis === 'retribusi')
         <table class="kpi"><tr><td><div class="label">Total retribusi periode</div><div class="nilai">Rp{{ number_format($laporan['retribusi']['total_retribusi'], 0, ',', '.') }}</div></td></tr></table>
-        <h2>Rekap retribusi harian (FR-46)</h2>
+        <h2>Rekap retribusi harian</h2>
         <table>
             <thead><tr><th>Tanggal</th><th class="angka">Transaksi</th><th class="angka">Nilai transaksi</th><th class="angka">Retribusi</th></tr></thead>
             <tbody>
@@ -74,7 +74,7 @@
     @elseif($jenis === 'tren')
         <table class="kpi"><tr><td><div class="label">Harga rata-rata periode ini</div><div class="nilai">Rp{{ number_format($laporan['tren_harga']['harga_rata_rata'], 0, ',', '.') }}</div></td><td><div class="label">Periode pembanding ({{ $laporan['tren_harga']['periode_pembanding']['dari'] }} s.d. {{ $laporan['tren_harga']['periode_pembanding']['sampai'] }})</div>
                 <div class="nilai">Rp{{ number_format($laporan['tren_harga']['harga_rata_rata_pembanding'], 0, ',', '.') }}</div></td><td><div class="label">Perubahan</div><div class="nilai">{{ $laporan['tren_harga']['perubahan_persen'] === null ? '-' : $laporan['tren_harga']['perubahan_persen'].' %' }} ({{ $laporan['tren_harga']['arah'] }})</div></td></tr></table>
-        <h2>Tren harga harian (FR-45)</h2>
+        <h2>Tren harga harian</h2>
         <table>
             <thead><tr><th>Tanggal</th><th class="angka">Transaksi</th><th class="angka">Volume (kg)</th><th class="angka">Nilai</th><th class="angka">Harga rata-rata</th></tr></thead>
             <tbody>
@@ -102,7 +102,7 @@
     @endif
 
     <div class="kaki">
-        Dokumen dihasilkan sistem LELANGIKAN.ID (versi 1.1) untuk keperluan evaluasi UC-10.
+        Dokumen resmi evaluasi operasional TPI yang diterbitkan oleh sistem LELANGIKAN.ID.
         Semua angka diambil dari transaksi tercatat pada basis data TPI.
     </div>
 </body>

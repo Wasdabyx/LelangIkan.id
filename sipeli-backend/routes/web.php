@@ -84,6 +84,7 @@ Route::middleware(['auth', 'web.peran:PIMPINAN'])->prefix('dasbor/pimpinan')->gr
 Route::middleware(['auth', 'web.peran:ADMINISTRATOR'])->prefix('dasbor/admin')->group(function () {
     Route::get('/master', [AdminController::class, 'master'])->name('admin.master');
     Route::post('/master/{entitas}', [AdminController::class, 'simpanMaster'])->name('admin.master.simpan');
+    Route::post('/master/{entitas}/{id}', [AdminController::class, 'perbaruiMaster'])->whereNumber('id')->name('admin.master.perbarui');
 
     Route::get('/kartu-nelayan', [AdminController::class, 'kartuNelayan'])->name('admin.kartu');
     Route::post('/kartu-nelayan', [AdminController::class, 'terbitkanKartuNelayan'])->name('admin.kartu.terbitkan');
@@ -92,6 +93,7 @@ Route::middleware(['auth', 'web.peran:ADMINISTRATOR'])->prefix('dasbor/admin')->
 
     Route::get('/pengguna', [AdminController::class, 'pengguna'])->name('admin.pengguna');
     Route::post('/pengguna', [AdminController::class, 'simpanPengguna'])->name('admin.pengguna.simpan');
+    Route::post('/pengguna/{id}/perbarui', [AdminController::class, 'perbaruiPengguna'])->whereNumber('id')->name('admin.pengguna.perbarui');
     Route::post('/pengguna/{id}/status', [AdminController::class, 'statusPengguna'])->name('admin.pengguna.status');
 
     Route::get('/konfigurasi', [AdminController::class, 'konfigurasi'])->name('admin.konfigurasi');

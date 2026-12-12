@@ -30,12 +30,12 @@ class AdminController extends Controller
     {
         return view('web.admin.master', [
             'entitas' => [
-                'jenis-ikan'      => $this->daftar('jenis_ikan', 'id_jenis', ['nama_jenis', 'nama_ilmiah', 'kategori', 'satuan']),
-                'grade-mutu'      => $this->daftar('grade_mutu', 'id_grade', ['kode_grade', 'deskripsi', 'faktor_harga']),
-                'tarif-retribusi' => $this->daftar('tarif_retribusi', 'id_tarif', ['nama', 'persentase', 'nominal_minimum', 'berlaku_mulai', 'status']),
-                'kapal'           => $this->daftar('kapal', 'id_kapal', ['nama_kapal', 'nomor_registrasi', 'gt', 'id_pemilik']),
-                'pemilik-kapal'   => $this->daftar('pemilik_kapal', 'id_pemilik', ['nama', 'nik', 'no_telepon', 'nama_bank']),
-                'tpi'             => $this->daftar('tpi', 'id_tpi', ['kode_tpi', 'nama_tpi', 'kabupaten', 'kapasitas_ton']),
+                'jenis-ikan'      => $this->daftar('jenis_ikan', 'id_jenis', ['id_jenis', 'nama_jenis', 'nama_ilmiah', 'kategori', 'satuan', 'status']),
+                'grade-mutu'      => $this->daftar('grade_mutu', 'id_grade', ['id_grade', 'kode_grade', 'deskripsi', 'faktor_harga']),
+                'tarif-retribusi' => $this->daftar('tarif_retribusi', 'id_tarif', ['id_tarif', 'nama', 'persentase', 'nominal_minimum', 'berlaku_mulai', 'berlaku_sampai', 'status']),
+                'kapal'           => $this->daftar('kapal', 'id_kapal', ['id_kapal', 'nama_kapal', 'nomor_registrasi', 'gt', 'id_pemilik', 'status']),
+                'pemilik-kapal'   => $this->daftar('pemilik_kapal', 'id_pemilik', ['id_pemilik', 'nama', 'nik', 'no_telepon', 'alamat', 'no_rekening', 'nama_bank']),
+                'tpi'             => $this->daftar('tpi', 'id_tpi', ['id_tpi', 'kode_tpi', 'nama_tpi', 'alamat', 'kabupaten', 'kapasitas_ton', 'jam_operasi']),
             ],
         ]);
     }
@@ -43,20 +43,49 @@ class AdminController extends Controller
     /** POST /dasbor/admin/master/{entitas} */
     public function simpanMaster(Request $request, string $entitas)
     {
-        $aturan = $this->aturan($entitas);
+        $aturan = $this->aturan($entitas, null);
         $data = $request->validate($aturan, $this->pesanValidasi($entitas));
 
         $tabel = $this->tabel($entitas);
-        // Kolom status bertipe boolean pada MySQL menolak nilai kosong dari formulir.
         if (array_key_exists('status', $data) && $data['status'] === null) {
             unset($data['status']);
         }
+        if ($entitas === 'tarif-retribusi' && ! empty($data['berlaku_mulai'])) {
+            $batasLama = date('Y-m-d', strtotime($data['berlaku_mulai'] . ' -1 day'));
+            DB::table('tarif_retribusi')
+                ->whereNull('berlaku_sampai')
+                ->where('berlaku_mulai', '<', $data['berlaku_mulai'])
+                ->update(['berlaku_sampai' => $batasLama]);
+        }
+
         $id = DB::table($tabel)->insertGetId($data);
 
         $this->audit->catat($request->user(), 'TAMBAH_MASTER_' . strtoupper(str_replace('-', '_', $entitas)),
             str_replace('-', '_', $entitas), $id, null, $data);
 
-        return back()->with('sukses', 'Data master ' . $entitas . ' tersimpan.');
+        return back()->with('sukses', 'Data master berhasil ditambahkan dan tercatat pada jejak audit.');
+    }
+
+    /** POST /dasbor/admin/master/{entitas}/{id} */
+    public function perbaruiMaster(Request $request, string $entitas, int $id)
+    {
+        $tabel = $this->tabel($entitas);
+        $kunci = $this->kunci($entitas);
+        $lama = DB::table($tabel)->where($kunci, $id)->first();
+        abort_if(! $lama, 404, 'Data master tidak ditemukan.');
+
+        $data = $request->validate($this->aturan($entitas, $id), $this->pesanValidasi($entitas));
+        if (array_key_exists('status', $data) && $data['status'] === null) {
+            unset($data['status']);
+        }
+
+        $sebelum = (array) $lama;
+        DB::table($tabel)->where($kunci, $id)->update($data);
+
+        $this->audit->catat($request->user(), 'UBAH_MASTER_' . strtoupper(str_replace('-', '_', $entitas)),
+            str_replace('-', '_', $entitas), $id, $sebelum, $data);
+
+        return back()->with('sukses', 'Perubahan data master berhasil disimpan dan tercatat pada jejak audit.');
     }
 
     /** GET /dasbor/admin/pengguna */
@@ -112,6 +141,59 @@ class AdminController extends Controller
         return back()->with('sukses', 'Pengguna ' . $pengguna->getNamaLengkap() . ' dibuat.');
     }
 
+    /** POST /dasbor/admin/pengguna/{id}/perbarui */
+    public function perbaruiPengguna(Request $request, int $id)
+    {
+        $pengguna = Pengguna::findOrFail($id);
+        $data = $request->validate([
+            'nama_lengkap' => ['required', 'string', 'max:100'],
+            'surel'        => ['required', 'email', 'max:120', Rule::unique('pengguna', 'surel')->ignore($id, 'id_pengguna')],
+            'nik'          => ['nullable', 'string', 'size:16', Rule::unique('pengguna', 'nik')->ignore($id, 'id_pengguna')],
+            'no_hp'        => ['nullable', 'string', 'max:15', Rule::unique('pengguna', 'no_hp')->ignore($id, 'id_pengguna')],
+            'id_peran'     => ['required', 'integer', 'exists:peran,id_peran'],
+            'id_tpi'       => ['nullable', 'integer', 'exists:tpi,id_tpi'],
+            'kata_sandi'   => ['nullable', 'string', 'min:8'],
+        ], [
+            'kata_sandi.min' => 'Kata sandi baru minimal 8 karakter.',
+            'nik.size'       => 'NIK harus 16 digit.',
+        ]);
+
+        $sebelum = [
+            'nama_lengkap' => $pengguna->getNamaLengkap(),
+            'surel'        => $pengguna->surel,
+            'nik'          => $pengguna->nik,
+            'no_hp'        => $pengguna->no_hp,
+            'id_peran'     => $pengguna->getIdPeran(),
+            'id_tpi'       => $pengguna->getIdTpi(),
+        ];
+
+        $pengguna->nama_lengkap = $data['nama_lengkap'];
+        $pengguna->surel        = $data['surel'];
+        $pengguna->nik          = $data['nik'] ?? null;
+        $pengguna->no_hp        = $data['no_hp'] ?? null;
+        $pengguna->id_peran     = $data['id_peran'];
+        $pengguna->id_tpi       = $data['id_tpi'] ?? null;
+        if (! empty($data['kata_sandi'])) {
+            $pengguna->kata_sandi = Hash::make($data['kata_sandi']);
+            $pengguna->tokens()->delete();
+        }
+        $pengguna->save();
+
+        $sesudah = [
+            'nama_lengkap' => $pengguna->getNamaLengkap(),
+            'surel'        => $pengguna->surel,
+            'nik'          => $pengguna->nik,
+            'no_hp'        => $pengguna->no_hp,
+            'id_peran'     => $pengguna->getIdPeran(),
+            'id_tpi'       => $pengguna->getIdTpi(),
+            'sandi_diubah' => ! empty($data['kata_sandi']),
+        ];
+
+        $this->audit->catat($request->user(), 'UBAH_PENGGUNA', 'pengguna', $id, $sebelum, $sesudah);
+
+        return back()->with('sukses', 'Data pengguna ' . $pengguna->getNamaLengkap() . ' diperbarui dan tercatat pada jejak audit.');
+    }
+
     /** POST /dasbor/admin/pengguna/{id}/status */
     public function statusPengguna(Request $request, int $id)
     {
@@ -132,7 +214,7 @@ class AdminController extends Controller
         $this->audit->catat($request->user(), strtoupper($data['aksi']) . '_PENGGUNA', 'pengguna', $id,
             $sebelum, ['status_aktif' => $pengguna->status_aktif]);
 
-        return back()->with('sukses', 'Status pengguna diperbarui. Riwayat transaksinya tetap tersimpan (FR-51).');
+        return back()->with('sukses', 'Status pengguna diperbarui. Riwayat transaksinya tetap tersimpan.');
     }
 
     /** GET /dasbor/admin/konfigurasi */
@@ -331,19 +413,36 @@ class AdminController extends Controller
         };
     }
 
-    private function aturan(string $entitas): array
+    private function kunci(string $entitas): string
     {
         return match ($entitas) {
+            'jenis-ikan'      => 'id_jenis',
+            'grade-mutu'      => 'id_grade',
+            'tarif-retribusi' => 'id_tarif',
+            'kapal'           => 'id_kapal',
+            'pemilik-kapal'   => 'id_pemilik',
+            'tpi'             => 'id_tpi',
+            default           => 'id',
+        };
+    }
+
+    private function aturan(string $entitas, ?int $id = null): array
+    {
+        $tabel = $this->tabel($entitas);
+        $kunci = $this->kunci($entitas);
+        $unik = fn (string $kolom) => Rule::unique($tabel, $kolom)->ignore($id, $kunci);
+
+        return match ($entitas) {
             'jenis-ikan' => [
-                'nama_jenis'  => ['required', 'string', 'max:80', Rule::unique('jenis_ikan', 'nama_jenis')],
+                'nama_jenis'  => ['required', 'string', 'max:80', $unik('nama_jenis')],
                 'nama_ilmiah' => ['nullable', 'string', 'max:120'],
-                'kategori'    => ['required', 'string', 'max:30'],
-                'satuan'      => ['required', 'string', 'max:20'],
+                'kategori'    => ['required', 'string', Rule::in(['PELAGIS_BESAR', 'PELAGIS_KECIL', 'DEMERSAL', 'KRUSTASEA', 'MOLUSKA', 'LAINNYA'])],
+                'satuan'      => ['required', 'string', Rule::in(['KG', 'EKOR'])],
                 'status'      => ['nullable', 'boolean'],
             ],
             'grade-mutu' => [
-                'kode_grade'   => ['required', 'string', 'max:2', Rule::unique('grade_mutu', 'kode_grade')],
-                'deskripsi'    => ['nullable', 'string', 'max:200'],
+                'kode_grade'   => ['required', 'string', 'max:2', $unik('kode_grade')],
+                'deskripsi'    => ['nullable', 'string', 'max:150'],
                 'faktor_harga' => ['required', 'numeric', 'min:0.1', 'max:5'],
             ],
             'tarif-retribusi' => [
@@ -355,22 +454,22 @@ class AdminController extends Controller
                 'status'          => ['nullable', 'boolean'],
             ],
             'kapal' => [
-                'nama_kapal'       => ['required', 'string', 'max:100'],
-                'nomor_registrasi' => ['required', 'string', 'max:40', Rule::unique('kapal', 'nomor_registrasi')],
+                'nama_kapal'       => ['required', 'string', 'max:80'],
+                'nomor_registrasi' => ['required', 'string', 'max:40', $unik('nomor_registrasi')],
                 'gt'               => ['nullable', 'numeric', 'min:0'],
                 'id_pemilik'       => ['required', 'integer', 'exists:pemilik_kapal,id_pemilik'],
-                'status'           => ['nullable', 'string', 'max:20'],
+                'status'           => ['nullable', Rule::in(['AKTIF', 'NONAKTIF'])],
             ],
             'pemilik-kapal' => [
                 'nama'        => ['required', 'string', 'max:100'],
-                'nik'         => ['required', 'string', 'size:16', Rule::unique('pemilik_kapal', 'nik')],
+                'nik'         => ['required', 'string', 'size:16', $unik('nik')],
                 'no_telepon'  => ['nullable', 'string', 'max:20'],
                 'alamat'      => ['nullable', 'string', 'max:200'],
                 'no_rekening' => ['nullable', 'string', 'max:30'],
                 'nama_bank'   => ['nullable', 'string', 'max:50'],
             ],
             'tpi' => [
-                'kode_tpi'      => ['required', 'string', 'max:5', Rule::unique('tpi', 'kode_tpi')],
+                'kode_tpi'      => ['required', 'string', 'max:10', $unik('kode_tpi')],
                 'nama_tpi'      => ['required', 'string', 'max:100'],
                 'alamat'        => ['nullable', 'string', 'max:200'],
                 'kabupaten'     => ['nullable', 'string', 'max:80'],

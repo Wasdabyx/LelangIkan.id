@@ -97,7 +97,7 @@ class OperatorController extends Controller
 
         return redirect()
             ->route('operator.sesi.pantau', $sesi->getIdSesi())
-            ->with('sukses', 'Sesi lelang dibuka. Papan lelang dan peserta mobile sudah menerima peristiwa LELANG_DIMULAI.');
+            ->with('sukses', 'Sesi lelang berhasil dibuka dan ditampilkan pada papan lelang serta aplikasi peserta.');
     }
 
     /** GET /dasbor/operator/sesi/{id}: layar pemantauan satu detik. */
@@ -154,6 +154,6 @@ class OperatorController extends Controller
         $this->lelang->tutupManual($request->user(), $id, trim($data['alasan']));
 
         // Kembali ke layar pemantauan, bukan ke alamat JSON pembaruan tiap detik.
-        return redirect()->route('operator.sesi.pantau', $id)->with('sukses', 'Sesi ditutup lebih awal. Pemenang ditetapkan dan peserta menerima peristiwa SESI_DITUTUP.');
+        return redirect()->route('operator.sesi.pantau', $id)->with('sukses', 'Sesi ditutup lebih awal dan pemenang lelang telah ditetapkan.');
     }
 }

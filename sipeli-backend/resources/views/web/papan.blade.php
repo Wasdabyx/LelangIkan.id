@@ -4,69 +4,87 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Papan Lelang &middot; LELANGIKAN.ID</title>
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
+    <title>Papan Lelang &middot; LelangIkan.id</title>
     @vite(['resources/css/app.css'])
 </head>
-<body class="min-h-screen bg-slate-950 text-white">
+<body class="min-h-screen bg-laut-gelap text-white antialiased">
 <div class="mx-auto max-w-7xl px-6 py-6">
-    <header class="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-4">
-        <div>
-            <div class="text-2xl font-bold tracking-wide">PAPAN LELANG</div>
-            <div class="text-sm text-slate-600" id="nama-tpi">{{ $awal['nama_tpi'] ?? 'TPI' }}</div>
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-white/15 pb-4">
+        <div class="flex items-center gap-3.5">
+            <img src="{{ asset('logo-putih.png') }}" alt="Logo LelangIkan.id" class="h-11 w-11 object-contain">
+            <div>
+                <div class="text-2xl font-bold tracking-tight">
+                    PAPAN LELANG <span class="text-laut-terang">TPI</span>
+                </div>
+                <div class="text-sm text-[#D9E8F0]" id="nama-tpi">{{ $awal['nama_tpi'] ?? 'TPI' }}</div>
+            </div>
         </div>
         <div class="flex items-center gap-6 text-right">
-            <div>
-                <div class="text-xs uppercase tracking-widest text-slate-600">Jam</div>
-                <div class="font-mono text-3xl font-bold tabular-nums" id="jam-server">{{ substr($awal['waktu_server'], 11, 8) }}</div>
+            <div class="rounded-lg bg-laut px-4 py-2 ring-1 ring-white/15">
+                <div class="text-[11px] font-medium uppercase tracking-wider text-[#D9E8F0]">Jam Server</div>
+                <div class="font-mono text-2xl font-bold tabular-nums" id="jam-server">{{ substr($awal['waktu_server'], 11, 8) }}</div>
             </div>
-            <div>
-                <div class="text-xs uppercase tracking-widest text-slate-600">Sesi aktif</div>
-                <div class="font-mono text-3xl font-bold tabular-nums" id="jumlah-sesi">{{ count($awal['sesi_aktif']) }}</div>
+            <div class="rounded-lg bg-laut px-4 py-2 ring-1 ring-white/15">
+                <div class="text-[11px] font-medium uppercase tracking-wider text-[#D9E8F0]">Sesi Aktif</div>
+                <div class="font-mono text-2xl font-bold tabular-nums text-laut-terang" id="jumlah-sesi">{{ count($awal['sesi_aktif']) }}</div>
             </div>
         </div>
     </header>
 
     <main id="papan" class="mt-6 grid gap-5 lg:grid-cols-2">
         @forelse ($awal['sesi_aktif'] as $s)
-            <div class="rounded-2xl bg-slate-900 p-6 ring-1 ring-white/10">
-                <div class="flex items-start justify-between">
+            <div class="rounded-xl bg-laut p-6 shadow-md ring-1 ring-white/15">
+                <div class="flex items-start justify-between gap-3">
                     <div>
-                        <div class="font-mono text-sm text-slate-600">{{ $s['kode_lot'] }}</div>
+                        <div class="font-mono text-sm text-laut-terang">{{ $s['kode_lot'] }}</div>
                         <div class="text-2xl font-bold">{{ $s['nama_jenis'] }} &middot; Grade {{ $s['kode_grade'] }}</div>
-                        <div class="text-sm text-slate-600">{{ $s['nama_kapal'] }} &middot; {{ Tampilan::kg($s['berat_estimasi']) }}</div>
+                        <div class="text-sm text-[#D9E8F0]">{{ $s['nama_kapal'] }} &middot; {{ Tampilan::kg($s['berat_estimasi']) }}</div>
                     </div>
-                    <div class="rounded-xl bg-slate-800 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-amber-300">{{ $s['mode'] }}</div>
+                    <div class="rounded-md bg-laut-tekan px-3 py-1 text-xs font-semibold uppercase tracking-wider text-amber-300 ring-1 ring-white/15">{{ Tampilan::labelStatus($s['mode']) }}</div>
                 </div>
-                <div class="mt-5 flex items-end justify-between gap-4">
+                <div class="mt-5 flex items-end justify-between gap-4 border-t border-white/15 pt-4">
                     <div>
-                        <div class="text-xs uppercase tracking-widest text-slate-600">Harga/kg</div>
+                        <div class="text-xs uppercase tracking-wider text-[#D9E8F0]">Harga / kg</div>
                         <div class="font-mono text-5xl font-extrabold tabular-nums text-emerald-300">{{ Tampilan::angka($s['harga_tertinggi']) }}</div>
-                        <div class="text-sm text-slate-600">
+                        <div class="mt-1 text-sm text-[#D9E8F0]">
                             Pembukaan {{ Tampilan::rupiah($s['harga_pembukaan']) }} &middot;
                             {{ $s['jumlah_penawaran'] }} penawaran
                         </div>
                     </div>
                     <div class="text-right">
-                        <div class="text-xs uppercase tracking-widest text-slate-600">Sisa waktu</div>
-                        <div class="font-mono text-5xl font-extrabold tabular-nums {{ $s['sisa_detik'] <= 10 ? 'text-rose-400' : 'text-white' }}">{{ Tampilan::detik($s['sisa_detik']) }}</div>
+                        <div class="text-xs uppercase tracking-wider text-[#D9E8F0]">Sisa waktu</div>
+                        <div class="font-mono text-5xl font-extrabold tabular-nums {{ $s['sisa_detik'] <= 15 ? 'text-rose-400' : 'text-white' }}">{{ Tampilan::detik($s['sisa_detik']) }}</div>
                         @if ($s['inisial_penawar'])
-                            <div class="text-sm text-slate-600">Penawar: <span class="font-bold text-amber-300">{{ $s['inisial_penawar'] }}</span></div>
+                            <div class="mt-1 text-sm text-[#D9E8F0]">Penawar: <span class="font-bold text-amber-300">{{ $s['inisial_penawar'] }}</span></div>
                         @endif
                     </div>
                 </div>
             </div>
         @empty
-            <div class="col-span-full rounded-2xl bg-slate-900 p-12 text-center text-lg text-slate-600 ring-1 ring-white/10">
-                Belum ada sesi lelang yang berjalan.
+            <div class="col-span-full rounded-xl bg-laut p-12 text-center text-lg text-[#D9E8F0] ring-1 ring-white/15">
+                Belum ada sesi lelang yang berjalan saat ini.
             </div>
         @endforelse
     </main>
 
-    <footer class="mt-8 grid gap-3 border-t border-white/10 pt-4 text-sm text-slate-300 sm:grid-cols-4">
-        <div><div class="text-xs uppercase tracking-widest text-slate-600">Lot hari ini</div><div class="text-xl font-semibold" id="r-lot">{{ $awal['ringkasan']['jumlah_lot'] }}</div></div>
-        <div><div class="text-xs uppercase tracking-widest text-slate-600">Transaksi</div><div class="text-xl font-semibold" id="r-transaksi">{{ $awal['ringkasan']['jumlah_transaksi'] }}</div></div>
-        <div><div class="text-xs uppercase tracking-widest text-slate-600">Volume terjual</div><div class="text-xl font-semibold" id="r-volume">{{ Tampilan::kg($awal['ringkasan']['volume_terjual_kg']) }}</div></div>
-        <div><div class="text-xs uppercase tracking-widest text-slate-600">Nilai transaksi</div><div class="text-xl font-semibold" id="r-nilai">{{ Tampilan::rupiah($awal['ringkasan']['nilai_transaksi']) }}</div></div>
+    <footer class="mt-8 grid gap-4 rounded-xl bg-laut p-5 text-sm text-white ring-1 ring-white/15 sm:grid-cols-4">
+        <div>
+            <div class="text-xs uppercase tracking-wider text-[#D9E8F0]">Lot hari ini</div>
+            <div class="mt-0.5 text-2xl font-bold" id="r-lot">{{ $awal['ringkasan']['jumlah_lot'] }}</div>
+        </div>
+        <div class="sm:border-l sm:border-white/15 sm:pl-4">
+            <div class="text-xs uppercase tracking-wider text-[#D9E8F0]">Transaksi</div>
+            <div class="mt-0.5 text-2xl font-bold" id="r-transaksi">{{ $awal['ringkasan']['jumlah_transaksi'] }}</div>
+        </div>
+        <div class="sm:border-l sm:border-white/15 sm:pl-4">
+            <div class="text-xs uppercase tracking-wider text-[#D9E8F0]">Volume terjual</div>
+            <div class="mt-0.5 text-2xl font-bold" id="r-volume">{{ Tampilan::kg($awal['ringkasan']['volume_terjual_kg']) }}</div>
+        </div>
+        <div class="sm:border-l sm:border-white/15 sm:pl-4">
+            <div class="text-xs uppercase tracking-wider text-[#D9E8F0]">Nilai transaksi</div>
+            <div class="mt-0.5 text-2xl font-bold text-emerald-300" id="r-nilai">{{ Tampilan::rupiah($awal['ringkasan']['nilai_transaksi']) }}</div>
+        </div>
     </footer>
 </div>
 
@@ -80,23 +98,24 @@
             return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
         };
         const kotak = document.getElementById('papan');
+        const labelMode = (m) => ({ NAIK: 'Naik', TURUN: 'Turun' }[String(m || '').toUpperCase()] || m);
         const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
         function kartu(s) {
-            return '<div class="rounded-2xl bg-slate-900 p-6 ring-1 ring-white/10">'
-                + '<div class="flex items-start justify-between"><div>'
-                + '<div class="font-mono text-sm text-slate-600">' + esc(s.kode_lot) + '</div>'
+            return '<div class="rounded-xl bg-laut p-6 shadow-md ring-1 ring-white/15">'
+                + '<div class="flex items-start justify-between gap-3"><div>'
+                + '<div class="font-mono text-sm text-laut-terang">' + esc(s.kode_lot) + '</div>'
                 + '<div class="text-2xl font-bold">' + esc(s.nama_jenis || '-') + ' · Grade ' + esc(s.kode_grade || '-') + '</div>'
-                + '<div class="text-sm text-slate-600">' + esc(s.nama_kapal || '-') + ' · ' + angka(s.berat_estimasi) + ' kg</div>'
-                + '</div><div class="rounded-xl bg-slate-800 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-amber-300">' + esc(s.mode) + '</div></div>'
-                + '<div class="mt-5 flex items-end justify-between gap-4"><div>'
-                + '<div class="text-xs uppercase tracking-widest text-slate-600">Harga/kg</div>'
+                + '<div class="text-sm text-[#D9E8F0]">' + esc(s.nama_kapal || '-') + ' · ' + angka(s.berat_estimasi) + ' kg</div>'
+                + '</div><div class="rounded-md bg-laut-tekan px-3 py-1 text-xs font-semibold uppercase tracking-wider text-amber-300 ring-1 ring-white/15">' + esc(labelMode(s.mode)) + '</div></div>'
+                + '<div class="mt-5 flex items-end justify-between gap-4 border-t border-white/15 pt-4"><div>'
+                + '<div class="text-xs uppercase tracking-wider text-[#D9E8F0]">Harga / kg</div>'
                 + '<div class="font-mono text-5xl font-extrabold tabular-nums text-emerald-300">' + angka(s.harga_tertinggi) + '</div>'
-                + '<div class="text-sm text-slate-600">Pembukaan ' + rupiah(s.harga_pembukaan) + ' · ' + Number(s.jumlah_penawaran || 0) + ' penawaran</div>'
+                + '<div class="mt-1 text-sm text-[#D9E8F0]">Pembukaan ' + rupiah(s.harga_pembukaan) + ' · ' + Number(s.jumlah_penawaran || 0) + ' penawaran</div>'
                 + '</div><div class="text-right">'
-                + '<div class="text-xs uppercase tracking-widest text-slate-600">Sisa waktu</div>'
-                + '<div class="font-mono text-5xl font-extrabold tabular-nums ' + (s.sisa_detik <= 10 ? 'text-rose-400' : 'text-white') + '">' + detik(s.sisa_detik) + '</div>'
-                + (s.inisial_penawar ? '<div class="text-sm text-slate-600">Penawar: <span class="font-bold text-amber-300">' + esc(s.inisial_penawar) + '</span></div>' : '')
+                + '<div class="text-xs uppercase tracking-wider text-[#D9E8F0]">Sisa waktu</div>'
+                + '<div class="font-mono text-5xl font-extrabold tabular-nums ' + (s.sisa_detik <= 15 ? 'text-rose-400' : 'text-white') + '">' + detik(s.sisa_detik) + '</div>'
+                + (s.inisial_penawar ? '<div class="mt-1 text-sm text-[#D9E8F0]">Penawar: <span class="font-bold text-amber-300">' + esc(s.inisial_penawar) + '</span></div>' : '')
                 + '</div></div></div>';
         }
 
@@ -110,7 +129,7 @@
                 document.getElementById('nama-tpi').textContent = j.nama_tpi || 'TPI';
                 kotak.innerHTML = j.sesi_aktif.length
                     ? j.sesi_aktif.map(kartu).join('')
-                    : '<div class="col-span-full rounded-2xl bg-slate-900 p-12 text-center text-lg text-slate-600 ring-1 ring-white/10">Belum ada sesi lelang yang berjalan.</div>';
+                    : '<div class="col-span-full rounded-xl bg-laut p-12 text-center text-lg text-[#D9E8F0] ring-1 ring-white/15">Belum ada sesi lelang yang berjalan saat ini.</div>';
 
                 const g = j.ringkasan || {};
                 document.getElementById('r-lot').textContent = g.jumlah_lot ?? 0;
