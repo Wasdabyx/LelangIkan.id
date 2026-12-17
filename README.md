@@ -14,7 +14,7 @@ Proyek ini dibuat untuk Tugas Besar mata kuliah Implementasi dan Pengujian Peran
 | [DPPL LelangIkan.id.pdf](DPPL-LelangIkan.id.pdf) | Deskripsi Perancangan Perangkat Lunak (86 hlm): class diagram, ERD, rancangan antarmuka, algoritma |
 
 Repositori ini memuat **versi PDF** kedua dokumen. Sumber diagramnya ada di
-[`diagrams/`](diagrams), dan versi DOCX yang dapat disunting disimpan di luar repositori.
+[`diagrams/`](diagrams).
 
 ## Aplikasi mobile
 
@@ -35,8 +35,8 @@ masuk, pengguna diarahkan otomatis ke layar sesuai perannya.
 | Kabel USB/Serial | Chrome/Edge di laptop (Web Serial, 9600 8N1) | Pilih Port, bacaan dibaca per baris | Timbangan kabel (USB/Serial) |
 | Simulasi | semua perangkat | tanpa perangkat keras | Timbangan **Simulasi** (titik status kuning) |
 
-Berat dianggap **stabil** bila tidak berubah selama 1,5 detik — aturan yang sama untuk ketiga
-sumber. Input manual tetap tersedia dan wajib disertai alasan. Nama perangkat yang dipakai
+Berat dianggap **stabil** bila tidak berubah selama 1,5 detik (aturan yang sama untuk ketiga
+sumber). Input manual tetap tersedia dan wajib disertai alasan. Nama perangkat yang dipakai
 tersimpan pada kolom `lot_lelang.perangkat_timbang`, sehingga label lot tidak pernah menyebut
 "simulasi" sebagai timbangan sungguhan.
 
