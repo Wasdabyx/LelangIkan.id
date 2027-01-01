@@ -273,7 +273,7 @@ pengujian wewenang per peran (`uji_rute_resmi.py`) dan integrasi lain tetap berj
 `php artisan migrate --seed` menjalankan **satu seeder** (`DatabaseSeeder`) yang mengisi data
 awal (peran A1–A8, TPI, delapan akun contoh, konfigurasi, tarif retribusi, jenis ikan, grade
 mutu, pemilik kapal, kapal) sekaligus data demo: riwayat lot 30 hari, enam kedatangan hari
-ini, dan skenario lelang hari ini — satu sesi aktif (600 detik), dua sesi terjual (satu tagihan
+ini, dan skenario lelang hari ini yaitu satu sesi aktif (600 detik), dua sesi terjual (satu tagihan
 lunas dan satu dibayar sebagian), serta satu sesi tidak terjual.
 
 Untuk mengulang dari nol sebelum pengujian manual:
