@@ -2,18 +2,20 @@
 
 LelangIkan.id adalah sistem informasi pelelangan ikan untuk Tempat Pelelangan Ikan (TPI) yang berfungsi sebagai titik layanan (Point of Sale) dengan kemampuan lelang harga secara real-time.
 
-Proyek ini dibuat untuk Tugas Besar mata kuliah Implementasi dan Pengujian Perangkat Lunak (IMPAL), Program Studi Teknologi Informasi, Telkom University.
+Proyek ini dibuat untuk Tugas Besar mata kuliah Implementasi dan Pengujian Perangkat Lunak (IMPAL), Program Studi S1 Informatika, Fakultas Informatika, Universitas Telkom.
 
-**Kelompok:** Afin, Hunafa, Farrel, Gabriello
+**Kelompok:** Muhammad Afin Alfiansyah, Muhammad Hunafa Anwar, Farrel Tampubolon, Gabriello Piberta Pinem
 
 ## Dokumen
 
 | Dokumen | Isi |
 |---|---|
-| [SKPL LelangIkan.id.pdf](SKPL-LelangIkan.id.pdf) | Spesifikasi Kebutuhan Perangkat Lunak (55 hlm): kebutuhan fungsional, use case, aktor |
-| [DPPL LelangIkan.id.pdf](DPPL-LelangIkan.id.pdf) | Deskripsi Perancangan Perangkat Lunak (86 hlm): class diagram, ERD, rancangan antarmuka, algoritma |
+| [SKPL-LelangIkan.id.pdf](SKPL-LelangIkan.id.pdf) | Spesifikasi Kebutuhan Perangkat Lunak (77 hlm): kebutuhan fungsional, use case, aktor |
+| [DPPL-LelangIkan.id.pdf](DPPL-LelangIkan.id.pdf) | Deskripsi Perancangan Perangkat Lunak (109 hlm): class diagram, ERD, rancangan antarmuka, algoritma |
+| [UserManual-LelangIkan.id.pdf](UserManual-LelangIkan.id.pdf) | Panduan Pengguna (34 hlm): pemakaian aplikasi mobile dan dasbor web per peran |
+| [DUPL-LelangIkan.id.pdf](DUPL-LelangIkan.id.pdf) | Dokumen Uji Perangkat Lunak (44 hlm): rencana pengujian, 14 basis path white-box, dan hasil uji (108 butir diterima, 0 ditolak) |
 
-Repositori ini memuat **versi PDF** kedua dokumen. Sumber diagramnya ada di
+Repositori ini memuat **versi PDF** keempat dokumen. Sumber diagramnya ada di
 [`diagrams/`](diagrams).
 
 ## Aplikasi mobile
@@ -26,6 +28,8 @@ masuk, pengguna diarahkan otomatis ke layar sesuai perannya.
 | 1 | Login (FormMasukUI) | Autentikasi | Semua peran | Masuk dengan nama pengguna dan kata sandi, token Sanctum, batas 5 kali percobaan gagal per 60 detik |
 | 2 | Form Kedatangan & Tangkapan | UC-01 | Petugas Pendataan | Mencari kapal, mencatat data pelayaran dan perkiraan tangkapan per jenis ikan dan grade, simpan sebagai draf atau langsung terdaftar, menghasilkan nomor kedatangan beserta QR |
 | 3 | Form Penimbangan & Label Lot | UC-02 | Petugas Timbang | Memilih kedatangan (pindai QR, ketik nomor, atau dari daftar), menimbang per keranjang, memeriksa selisih terhadap estimasi, menetapkan harga pembukaan, membuat lot lelang, dan mencetak label A6 berisi QR |
+| 4 | Ruang Lelang | UC-04 | Pembeli | Penawaran jarak jauh mode NAIK dan TURUN secara real-time (Laravel Reverb); setiap penawaran diperiksa terhadap harga minimum, batas 10x, dan daya beli |
+| 5 | Pesanan, Tagihan, dan Pengambilan | UC-04 | Pembeli | Daftar pesanan dan tagihan, pelunasan dari saldo atau kasir, dan penjadwalan pengambilan |
 
 **Timbangan (FR-07).** Petugas timbang memilih sumber berat pada layar *Ganti sumber timbangan*:
 
@@ -108,9 +112,10 @@ Semua foto contoh berasal dari [Wikimedia Commons](https://commons.wikimedia.org
 
 | Bagian | Teknologi |
 |---|---|
-| Backend (API) | PHP 8.3, Laravel 11, Laravel Sanctum |
-| Database | MariaDB 10.4 (XAMPP) |
-| Aplikasi mobile | React Native dengan Expo SDK 57, dijalankan lewat Expo Go (Android 9 ke atas) |
+| Backend (API) | PHP 8.2+, Laravel 11, Laravel Sanctum |
+| Database | MySQL 8 atau MariaDB 10.6+ (mis. XAMPP atau Laragon); basis data pengujian `sipeli_test` |
+| Real-time | Laravel Reverb (WebSocket, port 8080) untuk peristiwa penawaran; polling 1 detik menjadi cadangan bila kanal terputus |
+| Aplikasi mobile | React Native dengan Expo SDK 57, dijalankan lewat Expo Go (Android 9 ke atas) atau versi web di port 8081 |
 | Pustaka mobile | expo-camera (pindai QR), expo-print dan expo-sharing (cetak dan bagikan label), expo-secure-store (penyimpanan token), qrcode, react-native-svg |
 
 ## Struktur repositori
@@ -118,7 +123,12 @@ Semua foto contoh berasal dari [Wikimedia Commons](https://commons.wikimedia.org
 ```
 LelangIkan.id/
 ├── diagrams/                       sumber diagram drawio (use case, ERD, diagram kelas)
-├── dokumen/                  SKPL dan DPPL v1.1 (PDF)
+├── SKPL-LelangIkan.id.pdf          Spesifikasi Kebutuhan Perangkat Lunak (77 hlm)
+├── DPPL-LelangIkan.id.pdf          Deskripsi Perancangan Perangkat Lunak (109 hlm)
+├── UserManual-LelangIkan.id.pdf    Panduan Pengguna (34 hlm)
+├── DUPL-LelangIkan.id.pdf            Dokumen Uji Perangkat Lunak (44 hlm)
+├── skrip/                          skrip cadangkan dan pulihkan basis data (cadangkan.sh, pulihkan.sh)
+├── berkas-pengujian/                 berkas pengujian: panduan, konfigurasi PHPUnit, test unit, dan script uji
 ├── sipeli-backend/                 API Laravel
 │   ├── app/Enums/                  status dan kode peran
 │   ├── app/Http/Controllers/Api/   AutentikasiController, KedatanganController, PenimbanganController
@@ -130,6 +140,7 @@ LelangIkan.id/
 │   ├── app/Support/                pemformatan rupiah, tanggal, dan lencana status
 │   ├── database/migrations/        struktur tabel sesuai ERD DPPL
 │   ├── database/seeders/           satu seeder: data awal + data demo
+│   ├── tests/Unit/                 AlgoritmaLelangDanPortalTest (pengujian unit PHPUnit)
 │   ├── resources/views/web/        halaman Blade antarmuka web (layout, operator, kasir, pimpinan, admin)
 │   ├── routes/api.php              daftar alamat API
 │   └── routes/web.php              antarmuka web: masuk, dasbor per peran, papan lelang
@@ -153,15 +164,15 @@ LelangIkan.id/
 
 ### Prasyarat
 
-- PHP 8.3 dan Composer
-- XAMPP (MariaDB/MySQL)
-- Node.js 22.13 atau lebih baru
+- PHP 8.2 atau lebih baru dan Composer
+- MySQL 8 atau MariaDB 10.6+ (XAMPP atau Laragon boleh dipakai)
+- Node.js 18 atau lebih baru
 - Aplikasi Expo Go di HP Android
 - Laptop dan HP tersambung ke jaringan Wi-Fi yang sama
 
 ### 1. Backend
 
-1. Nyalakan MySQL dari XAMPP Control Panel, lalu buat database kosong bernama `sipeli` (lewat phpMyAdmin).
+1. Nyalakan MySQL/MariaDB, lalu buat dua database kosong: `sipeli` untuk aplikasi dan `sipeli_test` untuk pengujian PHPUnit (lewat phpMyAdmin atau klien MySQL lain).
 2. Jalankan perintah berikut di folder `sipeli-backend`:
 
    ```
@@ -172,7 +183,15 @@ LelangIkan.id/
    php artisan serve --host=0.0.0.0 --port=8000
    ```
 
-   Bila memakai Git Bash, ganti `copy` dengan `cp`. Sesuaikan `DB_USERNAME` dan `DB_PASSWORD` di `.env` bila berbeda dari bawaan XAMPP (`root` tanpa kata sandi). Seeder dapat dijalankan ulang dengan `php artisan db:seed` dan tidak menghapus data. Jangan gunakan `migrate:fresh` kecuali memang ingin menghapus seluruh isi database.
+   Pada terminal kedua, jalankan server WebSocket Reverb (port 8080) agar penawaran tampil real-time di aplikasi pembeli dan dasbor operator:
+
+   ```
+   php artisan reverb:start --host=0.0.0.0 --port=8080
+   ```
+
+   Bila server Reverb berhenti, aplikasi mobile dan dasbor web tetap mutakhir lewat polling 1 detik.
+
+   Bila memakai Git Bash, ganti `copy` dengan `cp`. Sesuaikan `DB_USERNAME` dan `DB_PASSWORD` di `.env` bila berbeda dari bawaan XAMPP (`root` tanpa kata sandi); kunci `REVERB_*` pada `.env.example` sudah mengarah ke port 8080. Seeder dapat dijalankan ulang dengan `php artisan db:seed` dan tidak menghapus data. Jangan gunakan `migrate:fresh` kecuali memang ingin menghapus seluruh isi database.
 
 3. Buka `http://127.0.0.1:8000/up` di browser. Halaman "Application up" menandakan server berjalan.
 
@@ -193,24 +212,36 @@ tetap memakai aplikasi mobile.
 
 ### Menjalankan pengujian backend
 
-Setelah dependensi backend terpasang (`composer install`), jalankan seluruh tes Laravel dari folder `sipeli-backend`:
+Pengujian unit memakai PHPUnit dengan berkas `tests/Unit/AlgoritmaLelangDanPortalTest.php`
+dan konfigurasi `phpunit.xml`. Konfigurasi tersebut memakai basis data MySQL `sipeli_test`
+dengan trait `RefreshDatabase`, jadi cukup buat database kosong `sipeli_test`, lalu dari
+folder `sipeli-backend` jalankan:
 
 ```bash
-php artisan test
+php vendor/bin/phpunit tests/Unit/AlgoritmaLelangDanPortalTest.php
 ```
 
-Berkas pengujian (`tests/`, `phpunit.xml`) **tidak disertakan di repositori ini**; tes
-dijalankan manual pada salinan pengembang. Isinya 45 tes dengan 326 asersi: aturan lelang
-(kenaikan minimum bertingkat, pembulatan, status dan harga lot), daya beli, perpanjangan
-otomatis, paginasi daftar sesi, penyandian kata sandi, antarmuka web, cakupan endpoint, dan
-kontrak peristiwa real-time (nama peristiwa serta nama kanal yang didengar aplikasi mobile).
-Tes memerlukan MariaDB/MySQL yang sudah dimigrasi dan di-seed (`php artisan migrate:fresh --seed`).
+Hasil yang diharapkan: `OK (6 tests, 27 assertions)`. Keenam pengujian mencakup daya beli
+(saldo dan limit kredit dikurangi tagihan terbuka), portal nelayan dengan sesi sekali pakai,
+penawaran di bawah harga minimum atau di atas 10x harga pembukaan, penawaran saat daya beli
+kurang atau penawar sudah menjadi penawar tertinggi, dan usulan harga.
+
+Selain pengujian unit, aplikasi yang hidup juga sudah diuji dengan Dokumen Uji Perangkat
+Lunak (DUPL): 94 kasus integrasi API, 8 kasus white-box tambahan pada method inti lelang,
+dan 14 basis path white-box, semuanya lulus (108 butir diterima, 0 ditolak). Rincian kasus
+dan hasil pengujian ada pada [DUPL-LelangIkan.id.pdf](DUPL-LelangIkan.id.pdf).
+
+Berkas-berkas yang dipakai menjalankan pengujian disertakan pada folder
+[`berkas-pengujian/`](berkas-pengujian): `PANDUAN-PENGUJIAN.txt` berisi cara menjalankan
+pengujian dari nol (termasuk instalasi bagi yang belum memasang aplikasi), `phpunit.xml`
+dan `tests/` untuk pengujian unit, `router.php` sebagai pendukung server, serta folder
+`script-pengujian/` berisi script uji integrasi API, white-box, dan Reverb.
 
 ### 2. Aplikasi mobile
 
 1. Jalankan `npm install` di folder `sipeli-mobile`.
 2. Salin `.env.example` menjadi `.env`, lalu isi `EXPO_PUBLIC_API_URL` dengan alamat backend yang dapat dijangkau perangkat. Untuk ponsel fisik, gunakan alamat jaringan laptop Anda; jangan commit file `.env`.
-3. Jalankan `npx expo start --clear`, lalu pindai QR yang muncul dengan aplikasi Expo Go.
+3. Jalankan `npx expo start --clear`, lalu pindai QR yang muncul dengan aplikasi Expo Go. Untuk membuka versi web di laptop (port 8081), gunakan `npx expo start --web --host localhost --clear`.
 
 Pastikan ponsel dan laptop berada di jaringan yang sama, backend dijalankan pada port 8000, dan Windows Firewall mengizinkan `php.exe` pada jaringan Private.
 
@@ -227,6 +258,7 @@ Kata sandi semua akun: `sipeli12345`
 | `kasir` | Kasir TPI | **web** | Tagihan & pelunasan, settlement nelayan, saldo pembeli |
 | `pimpinan` | Pimpinan | **web** | Ringkasan harian, laporan & analitik, persetujuan saldo |
 | `admin` | Administrator | **web** | Data master, pengguna & peran, konfigurasi, jejak audit |
+| `nelayan` | Nelayan | portal | Portal baca-saja melalui tautan sekali pakai: rekap hasil lelang dan bukti settlement |
 
 Aplikasi mobile hanya memuat layar untuk peran **pendata, timbang, dan pembeli** (UC-01, UC-02,
 UC-04). Akun `operator`, `kasir`, atau `pimpinan` **ditolak saat masuk** di aplikasi mobile:
@@ -272,7 +304,7 @@ Pimpinan dapat melihat ringkasan sesi aktif dan ditutup, sesi yang menghasilkan 
 
 ## Daftar API
 
-Semua alamat berawalan `/api`; totalnya **86 rute** dari **132 rute** aplikasi (46 rute antarmuka web). Tabel di bawah
+Semua alamat berawalan `/api`; totalnya **92 rute** dari **146 rute** aplikasi (54 rute antarmuka web). Tabel di bawah
 memuat rute yang dipakai langsung oleh aplikasi mobile. Rute untuk antarmuka web (operator,
 kasir, pimpinan, administrator) dan portal nelayan dapat dilihat lengkap dengan
 `php artisan route:list --path=api`; ringkasan resminya ada pada **SKPL Tabel IV.6**.
