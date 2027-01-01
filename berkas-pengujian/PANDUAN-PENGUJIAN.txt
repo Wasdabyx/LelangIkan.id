@@ -1,0 +1,498 @@
+====================================================================
+PANDUAN PENGUJIAN LELANGIKAN.ID
+====================================================================
+
+Seluruh perintah di bawah memakai sistem Linux/macOS (terminal bash).
+Untuk Windows, perintah yang sama dijalankan di Git Bash Laragon atau
+PowerShell; perbedaan hanya pada cara instalasi perangkat lunak di
+Bagian A.
+
+====================================================================
+BAGIAN A - INSTALASI PERANGKAT LUNAK (hanya untuk yang belum punya)
+====================================================================
+
+Perangkat lunak yang wajib ada di laptop (versi yang dipakai saat
+pengujian asli adalah PHP 8.4, MariaDB 11.8 kompatibel-MySQL,
+Laravel 11, Expo SDK 57):
+
+    - Git            untuk mengambil kode aplikasi dari repository
+    - PHP 8.2        atau lebih baru, dengan ekstensi: mbstring, xml,
+                     curl, zip, gd, bcmath, pdo_mysql, sockets
+    - Composer 2     untuk memasang dependensi PHP (library Laravel)
+    - MySQL 8        atau MariaDB 10.6 ke atas, sebagai basis data
+    - Node.js 18 LTS untuk menjalankan aplikasi mobile Expo (web)
+
+Cara memasang per sistem operasi:
+
+Windows (paling mudah):
+    1. Pasang Laragon dari https://laragon.org (satu paket berisi
+       PHP, Composer, MySQL/MariaDB, Git).
+    2. Pasang Node.js LTS dari https://nodejs.org.
+    3. Buka terminal Git Bash (bawaan Laragon/Git) untuk semua
+       perintah di panduan ini.
+
+Linux Debian/Ubuntu:
+    sudo apt update
+    sudo apt install -y git php-cli php-mbstring php-xml php-curl \
+        php-zip php-gd php-bcmath php-mysql php-intl composer \
+        mariadb-server nodejs npm
+
+macOS:
+    brew install git php composer mariadb node
+
+Setelah memasang, periksa dengan perintah berikut (masing-masing harus
+menampilkan nomor versinya):
+
+    php -v
+    composer --version
+    mysql --version
+    node -v
+    git --version
+
+Bila salah satu perintah gagal, perbaiki instalasinya dulu sebelum
+lanjut. Panduan ini mengasumsikan semua perintah di atas berhasil.
+
+
+====================================================================
+BAGIAN B - MENYIAPKAN BASIS DATA
+====================================================================
+
+Aplikasi memakai dua basis data MySQL/MariaDB:
+
+    - sipeli        basis data utama aplikasi
+    - sipeli_test   basis data khusus pengujian PHPUnit
+
+Jalankan server basis datanya dulu (sesuaikan cara start dengan sistem
+operasi: service MySQL/MariaDB, Laragon > Start All, atau brew services
+start mariadb). Lalu buat basis data dan penggunanya:
+
+    mysql -u root -p
+
+    CREATE DATABASE sipeli CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    CREATE DATABASE sipeli_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    CREATE USER 'sipeli'@'127.0.0.1' IDENTIFIED BY 'rahasia-sipeli-lokal';
+    GRANT ALL PRIVILEGES ON sipeli.* TO 'sipeli'@'127.0.0.1';
+    GRANT ALL PRIVILEGES ON sipeli_test.* TO 'sipeli'@'127.0.0.1';
+    FLUSH PRIVILEGES;
+    EXIT;
+
+Kata sandi di atas adalah kata sandi demo bawaan pengujian. Boleh
+diganti, tetapi harus sama persis dengan isian DB_PASSWORD pada file
+.env di Bagian D.
+
+
+====================================================================
+BAGIAN C - MENGAMBIL KODE APLIKASI
+====================================================================
+
+Kode aplikasi TIDAK ikut di dalam paket berkas pengujian ini. Ambil
+kode dari repository tim (hanya perlu dilakukan satu kali):
+
+    git clone https://github.com/Wasdabyx/LelangIkan.id.git
+    cd LelangIkan.id
+
+Struktur folder di dalamnya:
+
+    sipeli-backend/   backend Laravel (API, database, Reverb, PHPUnit)
+    sipeli-mobile/    aplikasi mobile Expo/React Native (web + Android)
+    diagrams/         diagram perancangan
+    SKPL-LelangIkan.id.pdf, DPPL-LelangIkan.id.pdf,
+    UserManual-LelangIkan.id.pdf
+
+Catatan berkas pengujian: hasil uji yang sudah dijalankan sebelumnya
+(hasil-uji-api.json, hasil-uji-whitebox.json, hasil-uji-reverb.json,
+phpunit-unit.txt, oometric.json, tangkapan layar) disimpan terpisah
+oleh tim penguji sebagai pembanding dan TIDAK ikut dalam paket berkas
+pengujian ini. Yang ikut dalam paket adalah berkas-berkas yang
+dipakai menjalankan pengujian, yaitu konfigurasi PHPUnit, berkas
+test unit beserta pendukungnya, script pengujian otomatis, dan
+router.php (rincian isi paket ada di Bagian I).
+
+
+====================================================================
+BAGIAN D - INSTALASI DAN MENJALANKAN APLIKASI (pertama kali di laptop ini)
+====================================================================
+
+Langkah ini hanya dilakukan bila aplikasi belum pernah dijalankan di
+laptop ini. Bila sudah berjalan (Bagian E), lewati bagian ini.
+
+D.1 Siapkan file .env backend
+
+    cd sipeli-backend
+    cp .env.example .env
+
+    Buka file .env dengan editor teks, lalu isi/ubah baris-baris kunci
+    berikut (baris lain biarkan):
+
+        DB_CONNECTION=mysql
+        DB_HOST=127.0.0.1
+        DB_PORT=3306
+        DB_DATABASE=sipeli
+        DB_USERNAME=sipeli
+        DB_PASSWORD=rahasia-sipeli-lokal
+        BROADCAST_CONNECTION=reverb
+        REVERB_APP_ID=lelangikan-local
+        REVERB_APP_KEY=lelangikan-local-key
+        REVERB_APP_SECRET=lelangikan-local-secret-key-2026
+        REVERB_HOST=127.0.0.1
+        REVERB_PORT=8080
+        REVERB_SCHEME=http
+
+D.2 Pasang dependensi dan siapkan data awal
+
+    composer install
+    php artisan key:generate
+    php artisan migrate:fresh --seed
+
+    Perintah terakhir menjalankan seluruh migrasi dan mengisi data awal:
+    126 lot contoh serta akun demo berikut (kata sandi semua akun demo
+    adalah sipeli12345):
+
+        1pendata    petugas pendataan (mobile)
+        2timbang    petugas timbang (mobile)
+        3operator   operator lelang (dasbor web)
+        4pembeli    pembeli (mobile)
+        5kasir      kasir (dasbor web)
+        6pimpinan   pimpinan/dinas (dasbor web)
+        7admin      administrator (dasbor web)
+        8nelayan    nelayan (portal baca-saja)
+
+D.3 Jalankan server aplikasi dan server WebSocket
+
+    Buka DUA terminal terpisah, jalankan satu perintah di masing-masing:
+
+    Terminal 1 (API Laravel, port 8000):
+        cd sipeli-backend
+        php artisan serve --host=127.0.0.1 --port=8000
+
+    Terminal 2 (server WebSocket Laravel Reverb, port 8080):
+        cd sipeli-backend
+        php artisan reverb:start --host=0.0.0.0 --port=8080
+
+    Catatan penting: pada sebagian laptop, "php artisan serve" gagal
+    membuka libsodium. Bila itu terjadi, ganti perintah terminal 1
+    dengan perintah berikut (file router.php tersedia di akar folder
+    backend):
+
+        php -S 127.0.0.1:8000 -t public router.php
+
+D.4 Jalankan aplikasi mobile (Expo web)
+
+    Buka terminal ketiga:
+
+        cd sipeli-mobile
+        npm install
+        npx expo start --web --host localhost
+
+    Lalu buka http://localhost:8081 di peramban.
+
+    Catatan penting:
+    - Jangan memakai --host 0.0.0.0, karena gagal pada sebagian laptop.
+      Gunakan --host localhost.
+    - Alamat API secara bawaan adalah http://localhost:8000/api.
+      Bila backend berjalan di host lain, buat file .env di folder
+      sipeli-mobile berisi EXPO_PUBLIC_API_URL=http://<host>:8000/api
+      sebelum menjalankan npm install.
+
+D.5 Verifikasi instalasi berhasil
+
+    - http://127.0.0.1:8000 membalas halaman Laravel (bukan error).
+    - http://localhost:8081 menampilkan layar masuk aplikasi mobile.
+    - Login di mobile dengan 2timbang / sipeli12345 berhasil, dan
+      dasbor web bisa dibuka dari tautan di layar masuk.
+
+    CATATAN: membuka port Reverb (8080) dengan curl/HTTP polos akan
+    membalas "Internal server error." Itu NORMAL. Reverb hanya bisa
+    dihubungi lewat klien WebSocket (peramban/aplikasi), bukan HTTP
+    biasa. Jangan menganggap Reverb rusak karena balasan itu.
+
+
+====================================================================
+BAGIAN E - JIKA APLIKASI SUDAH TERINSTAL (langkah lanjutan)
+====================================================================
+
+Bagian ini untuk laptop yang sudah pernah menginstal dan menjalankan
+aplikasi. Langkanya singkat, lalu langsung ke Bagian 6:
+
+    1. Nyalakan MySQL/MariaDB (port 3306), pastikan basis data sipeli
+       dan sipeli_test ada (Bagian B sudah pernah dilakukan).
+    2. Tarik kode terbaru bila perlu:
+           cd LelangIkan.id && git pull
+    3. Bila ada dependensi baru:
+           cd sipeli-backend && composer install
+           cd ../sipeli-mobile && npm install
+    4. Segarkan data awal ke keadaan bersih (opsional, hanya bila
+       pengujian sebelumnya mengubah data):
+           cd sipeli-backend && php artisan migrate:fresh --seed
+    5. Jalankan ketiga server seperti pada D.3 dan D.4:
+           php artisan serve --host=127.0.0.1 --port=8000   (terminal 1)
+           php artisan reverb:start --host=0.0.0.0 --port=8080 (terminal 2)
+           npx expo start --web --host localhost            (terminal 3)
+    6. Lanjut ke Bagian 6.
+
+
+====================================================================
+BAGIAN F - MENJALANKAN PENGUJIAN
+====================================================================
+
+Script pengujian otomatis disertakan dalam paket ini pada folder
+script-pengujian/ (uji_api.py untuk 94 kasus integrasi API,
+uji_whitebox2.py, uji_whitebox3.py, dan uji_whitebox4.py untuk kasus
+white-box tambahan, serta uji_reverb.py untuk bukti Reverb). Script
+pembuat dokumen dan gambar (flowgraph, tangkapan layar, dokumen DUPL)
+tidak disertakan. Pengujian juga dapat diulang secara manual dengan
+PHPUnit bawaan repository dan klien HTTP (curl/Postman/Insomnia).
+Hasil yang diharapkan pada tiap kelompok tercantum di Bagian G.
+
+F.1 Pengujian UNIT dengan PHPUnit (paling mudah, satu perintah)
+
+    cd sipeli-backend
+    php vendor/bin/phpunit tests/Unit/AlgoritmaLelangDanPortalTest.php
+
+    Hasil yang diharapkan:
+
+        OK (6 tests, 27 assertions)
+
+    Keenam pengujian adalah:
+    1) daya beli dikurangi tagihan terbuka dan rekomendasi median 7 hari
+    2) portal nelayan sekali pakai sesi dan blokir tiga kali gagal
+    3) pembeli tanpa saldo dapat menawar dengan limit kredit lalu bayar tunai
+    4) penawaran gagal bila di bawah harga minimum atau di atas 10x pembukaan
+    5) penawaran gagal bila daya beli kurang atau sudah penawar tertinggi
+    6) usulan harga fallback harga terakhir dan kosong
+
+    Basis data pengujian (sipeli_test) dimigrasikan otomatis oleh
+    RefreshDatabase, jadi tidak perlu perintah tambahan.
+
+F.2 Pengujian INTEGRASI (94 kasus API, dijalankan dengan klien HTTP)
+
+    Ulangi alur use case dari kedatangan kapal sampai settlement.
+    Contoh urutan perintah curl (token diambil dari balasan login):
+
+    1) Login tujuh peran demo (pendata, timbang, operator, pembeli,
+       kasir, pimpinan, admin):
+
+         curl -s -X POST http://127.0.0.1:8000/api/login \
+           -H "Content-Type: application/json" \
+           -d '{"nama_pengguna":"4pembeli","kata_sandi":"sipeli12345"}'
+
+       Ambil nilai "token" dari jawaban, lalu sertakan pada semua
+       permintaan berikutnya sebagai header:
+           Authorization: Bearer <token>
+
+    2) Daftarkan kedatangan kapal dengan token pendata
+       (1pendata), termasuk penolakan nomor surat ganda.
+
+    3) Timbang hasil tangkapan dengan token timbang (2timbang) memakai
+       simulator timbangan: siklus penuh 4 keranjang sampai angka
+       berat stabil, tekan "Catat Keranjang" untuk tiap keranjang,
+       lalu buat lot. Selisih terhadap estimasi dihitung otomatis.
+
+    4) Buka sesi lelang dengan token operator (3operator), mode NAIK
+       atau TURUN.
+
+    5) Ajukan penawaran dengan token pembeli (4pembeli) dan sertakan
+       kunci idempotensi. Kirim dua kali dengan kunci yang sama persis
+       untuk membuktikan idempotensi (permintaan kedua harus
+       mengembalikan penawaran yang sama, bukan membuat baris baru):
+
+         curl -s -X POST http://127.0.0.1:8000/api/pembeli/sesi/<id_sesi>/tawaran \
+           -H "Authorization: Bearer <token>" \
+           -H "Content-Type: application/json" \
+           -d '{"harga_per_kg":29000,"kunci_idempotensi":"contoh-kunci-1","kanal_penawaran":"DI_TEMPAT"}'
+
+       Kanal jarak jauh memakai nilai kanal_penawaran "JARAK_JAUH".
+
+    6) Tutup sesi dengan token operator (penetapan pemenang otomatis),
+       bayar tagihan dengan token kasir (5kasir) secara tunai atau
+       saldo, hitung dan cairkan settlement nelayan ke kasir, lalu
+       unduh bukti PDF.
+
+    Data salah yang HARUS ditolak aplikasi pada pengujian ini antara
+    lain: nama pengguna tidak terdaftar, kata sandi salah, OTP salah
+    atau kedaluwarsa, nomor surat ganda, berat estimasi nol, kedatangan
+    bertanggal masa depan, harga di bawah harga minimum, harga di atas
+    10x harga pembukaan, daya beli tidak cukup (saldo + limit kredit
+    dikurangi tagihan terbuka), penawar tertinggi menawar lagi, sesi
+    sudah berakhir, pengguna belum terdaftar sebagai peserta sesi,
+    dan akses oleh peran yang tidak berhak.
+
+    Hasil lengkap ke-94 kasus tercatat pada berkas hasil-uji-api.json
+    yang disimpan terpisah oleh tim penguji (semua berstatus LULUS)
+    sebagai pembanding per kasus.
+
+F.3 Pengujian white-box (14 basis path method ajukanTawaran)
+
+    Flowgraph method LelangService::ajukanTawaran() memiliki
+    V(G) = 14 (39 node termasuk node 37 jalur catch, 51 edge).
+    Ke-14 basis path terverifikasi lewat keenam pengujian PHPUnit pada
+    F.1 ditambah delapan kasus HTTP/service berikut (sesuai Tabel 3
+    dokumen DUPL):
+
+    - sesi yang sudah tutup ditolak (HTTP 422)
+    - perpanjangan waktu sesi otomatis saat tawaran masuk di ambang
+      akhir (termasuk jalur "Ya" pada predikat perluPerpanjang)
+    - lima permintaan paralel dengan kunci idempotensi sama
+      menghasilkan tepat SATU baris penawaran (jalur catch QueryException)
+    - batas laju penawaran jarak jauh (HTTP 429 bila lebih dari
+      3 tawaran per jendela)
+    - mode TURUN: tombol Ambil diterima, tawaran harga ditolak 422
+    - sesi tidak ditemukan (HTTP 404)
+    - belum terdaftar sebagai peserta sesi (HTTP 403)
+
+F.4 Pengujian realtime (Laravel Reverb)
+
+    1) Buka papan lelang web (peramban) dan ruang lelang mobile
+       sebagai pembeli lain.
+    2) Ajukan satu penawaran dari aplikasi mobile.
+    3) Amati harga dan penawar tertinggi berubah pada pemantauan
+       operator dan peramban lain TANPA muat ulang halaman.
+       Peristiwa yang disiarkan adalah PENAWARAN_BARU pada kanal
+       privat tpi.1 melalui ws://127.0.0.1:8080.
+    4) Hentikan sementara server Reverb (Ctrl+C di terminal 2), lalu
+       ajukan penawaran lagi: antarmuka tetap terbarui lewat polling
+       1 detik sebagai cadangan. Nyalakan kembali Reverb setelahnya.
+
+F.5 SYSTEM TEST (komponen pendukung)
+
+    - Timbangan digital: diuji dengan simulator pada aplikasi mobile
+      (siklus penuh 4 keranjang). Perangkat timbangan fisik
+      Bluetooth/USB tidak tersedia di lingkungan pengujian, sehingga
+      komponen ini berstatus "Diterima (dengan catatan)".
+    - Pencetak label lot: label ber-QR tampil lengkap, dicetak lewat
+      dialog cetak peramban (Simpan sebagai PDF). Printer label fisik
+      juga tidak tersedia di lingkungan pengujian.
+    - Jaringan real-time: lihat F.4.
+    - Peramban/perangkat: dasbor web dibuka pada viewport desktop
+      1366x768; aplikasi mobile diuji sebagai Expo web.
+
+F.6 USER ACCEPTANCE TEST (UAT)
+
+    Jalankan skenario pengguna nyata per peran dengan akun demo pada
+    Bagian D.2, mengikuti alur operasional SKPL dari pendataan
+    kedatangan, penimbangan, pembuatan lot, pelelangan, pembayaran,
+    retribusi, sampai settlement kepada nelayan. Tangkapan layar bukti
+    hasil pengujian UI disimpan terpisah oleh tim penguji
+    (web: 20 gambar, mobile: 16 gambar).
+
+F.7 Tangkapan layar bukti
+
+    Bukti layar pengujian asli (folder tangkapan/web berisi 20 gambar
+    dan tangkapan/mobile berisi 16 gambar) diambil dari aplikasi yang
+    hidup dengan basis data MySQL dan server Reverb lokal selama
+    pengujian UI, dan disimpan terpisah oleh tim penguji (tidak ikut
+    dalam paket ini). Bila pengujian diulang, tangkapan layar baru
+    dapat diambil dengan cara yang sama pada alamat yang sama
+    (port 8000 untuk API, 8081 untuk Expo web).
+
+
+====================================================================
+BAGIAN G - HASIL YANG DIHARAPKAN
+====================================================================
+
+    Kelompok pengujian                Jumlah butir          Hasil
+    --------------------------------  -------------------  ------------------
+    Integrasi API (DUPL-01..DUPL-17)  94 kasus             semua LULUS,
+                                       (hasil-uji-api.json)
+    White-box tambahan (DUPL-WB-01    8 kasus              semua LULUS
+    s.d. DUPL-WB-08)                  (hasil-uji-whitebox.json)
+    PHPUnit AlgoritmaLelangDan        6 pengujian,         OK
+    PortalTest                        27 assertion
+                                      (phpunit-unit.txt)
+    Basis path ajukanTawaran()        14 path, V(G) = 14   semua LULUS
+    Realtime Laravel Reverb           1 skenario           LULUS
+                                      end-to-end
+                                      (hasil-uji-reverb.json)
+    SYSTEM TEST                       4 komponen           3 Diterima,
+                                       (timbangan dicatat
+                                       "Diterima dengan
+                                       catatan" karena
+                                       simulator)
+
+    Total butir uji program yang dinyatakan diterima: 108 butir
+    (94 integrasi + 8 white-box + 6 PHPUnit), 0 ditolak.
+
+
+====================================================================
+BAGIAN H - TROUBLESHOOTING
+====================================================================
+
+    - Port bentrok: pastikan port 3306 (MySQL/MariaDB), 8000 (API),
+      8080 (Reverb), dan 8081 (Expo) bebas sebelum menjalankan server.
+    - "php artisan serve" gagal membuka libsodium: gunakan
+      php -S 127.0.0.1:8000 -t public router.php (Bagian D.3).
+    - Expo --host 0.0.0.0 gagal: gunakan --host localhost (Bagian D.4).
+    - Login terkunci: percobaan login gagal berulang mengunci alamat
+      IP selama sekitar 60 detik. Tunggu lebih dari 60 detik sebelum
+      login beruntun, misalnya sebelum menjalankan ulang F.2.
+    - Token portal nelayan sekali pakai: bila tautan yang sama dipakai
+      lagi akan ditolak. Terbitkan tautan baru dari dasbor kasir
+      (POST /kasir/nelayan/tautan) atau buat kode PIN portal baru.
+    - Modal QR pada aplikasi mobile menahan ketukan di belakangnya:
+      tutup dulu dengan tombol "Tutup" pada modal.
+    - Simulator timbang: form 4 keranjang mengunci tombol tambah
+      selama siklus timbang berjalan; itu perilaku aplikasi, bukan
+      macet. Selesaikan satu keranjang sampai "Catat Keranjang"
+      sebelum lanjut.
+    - curl ke port Reverb (8080) membalas "Internal server error.":
+      itu normal untuk HTTP polos; Reverb hanya melayani WebSocket.
+    - Basis data pengujian kosong/gagal migrasi: pastikan pengguna
+      basis data pada Bagian B memiliki hak akses ke sipeli_test.
+    - Peramban menampilkan halaman kosong padahal server jalan:
+      periksa apakah terminal server masih hidup dan tidak tertutup.
+
+
+====================================================================
+BAGIAN I - ISI PAKET BERKAS PENGUJIAN INI
+====================================================================
+
+    Paket berkas pengujian ini berisi panduan ini ditambah seluruh
+    berkas yang dipakai menjalankan pengujian:
+
+        PANDUAN-PENGUJIAN.txt        panduan ini
+
+    Konfigurasi dan berkas test unit PHPUnit (struktur folder backend):
+        phpunit.xml
+            konfigurasi PHPUnit; basis data pengujian sipeli_test
+        tests/TestCase.php
+            kelas dasar pengujian (berkas pendukung)
+        tests/Unit/AlgoritmaLelangDanPortalTest.php
+            6 pengujian unit dengan 27 assertion
+
+    Berkas pendukung menjalankan server saat pengujian:
+        router.php
+            router untuk server PHP bawaan (php -S ... router.php)
+            bila perintah php artisan serve tidak dapat dipakai
+
+    Script pengujian otomatis (folder script-pengujian/):
+        uji_api.py          94 kasus integrasi API via HTTP
+        uji_whitebox2.py    kasus white-box tambahan ronde 1
+        uji_whitebox3.py    kasus white-box tambahan ronde 2
+        uji_whitebox4.py    kasus white-box tambahan ronde 3
+        uji_reverb.py       bukti event Reverb end-to-end
+
+    Path absolut di dalam script pengujian otomatis (misalnya
+    /home/user/work/...) perlu disesuaikan dengan lokasi folder
+    kerja di komputer yang menjalankan script tersebut.
+
+    Berkas berikut TIDAK dimasukkan ke dalam paket ini dan disimpan
+    terpisah oleh tim penguji bila diperlukan:
+        - hasil pengujian (hasil-uji-api.json,
+          hasil-uji-whitebox.json, hasil-uji-reverb.json,
+          uji-reverb.log, phpunit-unit.txt, oometric.json)
+        - tangkapan layar antarmuka web dan aplikasi mobile
+        - flowgraph dan gambar contoh kode/hasil PHPUnit
+        - PDF bukti settlement nelayan dan laporan harga
+        - PDF referensi SKPL-01, DPPL-01, dan Panduan Pengguna
+        - script Python pembuat dokumen dan gambar
+
+    Kode aplikasi juga tidak disertakan; ambil dari repository pada
+    Bagian C, lalu ikuti Bagian D (instalasi pertama kali) atau
+    Bagian E (bila sudah terinstal) di atas. Setelah aplikasi hidup,
+    berkas phpunit.xml dan folder tests/ dari paket ini dapat
+    menimpa berkas sejenis di repository (isinya sama), dan script
+    pada folder script-pengujian/ dijalankan dengan python3.
+
+====================================================================
+AKHIR PANDUAN
+====================================================================
